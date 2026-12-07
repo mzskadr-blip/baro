@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>馬狼オンライン</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:'Hiragino Kaku Gothic ProN','Hiragino Sans','Noto Sans JP',sans-serif; background:#f3efe4; color:#222; }
+  .wrap { max-width:760px; margin:0 auto; padding:14px 12px 48px; }
+  h1 { font-size:26px; text-align:center; margin:10px 0 2px; letter-spacing:3px; }
+  .sub { text-align:center; color:#666; font-size:12.5px; margin-bottom:14px; }
+  .card { background:#fff; border:1px solid #d8d2c0; border-radius:10px; padding:14px; margin-bottom:12px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  .card h2 { margin:0 0 10px; font-size:17px; }
+  input[type=text], input[type=number] { width:100%; padding:10px; font-size:16px; border:1px solid #bbb; border-radius:8px; margin-bottom:8px; }
+  input[type=number] { width:76px; padding:6px; font-size:15px; }
+  button { background:#2e7d32; color:#fff; border:none; border-radius:8px; padding:11px 16px; font-size:15px; font-weight:700; cursor:pointer; width:100%; margin-top:6px; }
+  button:disabled { background:#aaa; cursor:default; }
+  button.sub-btn { background:#fff; color:#2e7d32; border:2px solid #2e7d32; }
+  button.warn-btn { background:#b8860b; }
+  button.sel { background:#1565c0; }
+  button.pick { background:#fff; color:#222; border:2px solid #bbb; font-weight:400; text-align:left; }
+  button.pick.on { border-color:#1565c0; background:#e3f0ff; font-weight:700; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+  .row > * { flex:1; }
+  .small { font-size:12.5px; color:#666; }
+  .center { text-align:center; }
+  .timer { font-size:30px; font-weight:900; text-align:center; margin:4px 0; }
+  .timer.over { color:#c62828; }
+  .banner { background:#fff3cd; border:1px solid #e0c36a; color:#6b5510; border-radius:8px; padding:10px 12px; font-size:13px; margin-bottom:12px; }
+  .err { background:#fdecea; border:1px solid #e57373; color:#7f1d1d; border-radius:8px; padding:10px 12px; font-size:13px; margin-bottom:12px; display:none; }
+  .plist { list-style:none; margin:0; padding:0; }
+  .plist li { padding:7px 10px; border-bottom:1px solid #eee; font-size:15px; display:flex; justify-content:space-between; }
+  .tag { font-size:11px; background:#eee; border-radius:6px; padding:2px 7px; color:#555; }
+  .tag.host { background:#ffe082; color:#5d4037; }
+  .tag.done { background:#c8e6c9; color:#1b5e20; }
+  /* 競馬新聞 */
+  .paper { background:#f7f1de; border:2px solid #333; padding:12px; color:#222; overflow-x:auto; }
+  .paper .p-title { text-align:center; font-size:21px; font-weight:900; letter-spacing:3px; border-bottom:3px double #333; padding-bottom:5px; }
+  .paper .p-meta { text-align:center; font-size:11.5px; padding:5px 0 8px; }
+  table.bachu { width:100%; border-collapse:collapse; font-size:11.5px; min-width:560px; }
+  table.bachu th { background:#333; color:#fff; padding:4px 3px; border:1px solid #333; }
+  table.bachu td { padding:4px 3px; border:1px solid #a99; text-align:center; }
+  table.bachu td.name { text-align:left; font-weight:700; white-space:nowrap; }
+  table.bachu td.comment { text-align:left; }
+  table.bachu tr.alt td { background:#efe6c8; }
+  table.bachu tr.win td { background:#ffd54f; font-weight:700; }
+  .legend { font-size:11px; background:#fff8e1; border:1px solid #999; padding:7px 9px; margin-top:8px; line-height:1.7; }
+  .honshi { font-size:11.5px; border-top:1px solid #333; margin-top:8px; padding-top:5px; }
+  /* レース */
+  .lane { position:relative; height:46px; border-bottom:1px dashed #bbb; background:linear-gradient(90deg,#e8f5e9,#fff); }
+  .lane .goal { position:absolute; right:6%; top:0; bottom:0; border-left:3px solid #c62828; }
+  .horse-run { position:absolute; top:2px; width:62px; line-height:0; transition:none; white-space:nowrap; will-change:left,transform; }
+  .horse-run svg { width:100%; height:auto; display:block; }
+  .lane .lname { position:absolute; left:4px; top:12px; font-size:10.5px; color:#555; width:86px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .commentary { background:#222; color:#ffe082; border-radius:8px; padding:12px; font-size:15px; min-height:52px; margin-bottom:10px; }
+  .ticket { background:#fff8e1; border:2px dashed #b8860b; border-radius:8px; padding:10px 12px; margin-bottom:8px; font-size:15px; }
+  .ticket b { font-size:17px; }
+  .result-big { font-size:22px; font-weight:900; text-align:center; margin:6px 0; }
+  .money { color:#2e7d32; font-weight:900; }
+  .lose { color:#c62828; }
+  .phase-name { text-align:center; font-size:13px; color:#888; margin-bottom:6px; }
+  @media (max-width:520px){ h1{font-size:22px;} .timer{font-size:25px;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🐴 馬狼オンライン</h1>
+  <div class="sub">人狼 × 競馬 ― 当たり馬券を持っているのは誰だ？（ボイチャ前提）</div>
+  <div id="configBanner" class="banner" style="display:none;">⚠️ Firebase未設定です。ファイル冒頭の <b>FIREBASE_CONFIG</b> に自分のFirebaseプロジェクトの値を入れてください（未設定のままではオンライン対戦できません）。</div>
+  <div id="errBox" class="err"></div>
+  <div id="app"></div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   Firebase設定：自分のプロジェクトの値をここに入れてください
+   ============================================================ */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDQadstKnBzvGzWKiKrQsVFS0j_KdPZEHk",
+  authDomain: "baro-online.firebaseapp.com",
+  databaseURL: "https://baro-online-default-rtdb.firebaseio.com",
+  projectId: "baro-online",
+  storageBucket: "baro-online.firebasestorage.app",
+  messagingSenderId: "1027440375861",
+  appId: "1:1027440375861:web:4f87ba6a8133e00c81197c"
+};
+
+/* ---------------- 定数・プール ---------------- */
+const BET = 100000; // 馬券1枚10万円
+const RACE_MS = 25000; // レース演出 約25秒
+const ODDS_TABLE = {
+  6: [2.8, 4.2, 5.9, 9.1, 14.3, 20.0],
+  8: [3.1, 4.5, 6.7, 9.1, 12.5, 18.2, 25.0, 40.0]
+};
+// 人数 -> [出走頭数, 1人の枚数]
+const SETUP = { 3:[6,2], 4:[8,2], 5:[6,1], 6:[6,1], 7:[8,1], 8:[8,1] };
+const HORSE_NAMES = [
+  "モチモチダッシュ","ハラペコキング","ネコパンチ","オオバンブルマイ","ヨルノツキアカリ",
+  "カゼノタニノアシ","プリンアラモード","ドンデンガエシ","ドロンコマスター","アメニモマケズ",
+  "ハヤアシサブロウ","シバノオウサマ","ユキヤマプリンス","ホシノヨルニ","カラアゲサンバ",
+  "オネムサン","ゼッコーチョー","マケヌオトコ","ニゲキリタイ","オイコンデー",
+  "サクラサクサク","マンガモリモリ","ゴハンダイスキ","フクノカミ","キンタロウアシ",
+  "ミータマハンター","ミータマドリーム","オハタムキング","オハタムランナー","ネコマルパンチ","ネコマルダッシュ"
+];
+const VENUES = ["東京","中山","阪神","京都","中京","新潟","福島","小倉","札幌","函館"];
+const STYLES = ["逃げ","先行","差し","追い込み"];
+const FORM_COMMENTS = {
+  1: ["前走圧勝。好調持続","前走は逃げ切り勝ち！","前走完勝で勢い十分"],
+  2: ["勝ち馬に迫る2着。あと少し","前走は惜しい2着","好走続きで安定感あり"],
+  3: ["前走3着。末脚は確か","上位争いに加わった前走","堅実に走れている"],
+  mid: ["前走は展開が向かなかった","近走はひと息","前走は見せ場なし"],
+  low: ["前走は大敗。巻き返しなるか","近走不振。変わり身に期待","前走はいいところなし"]
+};
+const TRACK_COMMENTS = ["重馬場は大得意","ダート替わりで一変あるか","芝の馬。ダートは未知数","荒れた馬場で一発あるかも","このコースは相性がいい","距離延長がカギ","雨でも末脚は衰えない","鉄板級の安定感","展開ひとつで上位も"];
+
+/* ---------------- ユーティリティ ---------------- */
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function shuffle(a){ a=a.slice(); for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+function randPick(a){ return a[Math.floor(Math.random()*a.length)]; }
+function yen(n){ return n.toLocaleString("ja-JP") + "円"; }
+function mmss(ms){ if(ms<0) ms=0; var s=Math.ceil(ms/1000); return Math.floor(s/60) + ":" + String(s%60).padStart(2,"0"); }
+function showErr(msg){ var b=$("errBox"); b.textContent=msg; b.style.display="block"; setTimeout(function(){ b.style.display="none"; }, 6000); }
+function seededRand(seed){ var x = seed % 2147483647; if(x<=0) x+=2147483646; return function(){ x = (x*16807) % 2147483647; return (x-1)/2147483646; }; }
+function formFactor(finish, field){
+  if(finish===1) return 1.25;
+  if(finish===2) return 1.15;
+  if(finish===3) return 1.08;
+  if(finish===field) return 0.8;
+  if(finish > field*0.66) return 0.9;
+  return 1.0;
+}
+function formComment(finish, field){
+  if(finish===1) return randPick(FORM_COMMENTS[1]);
+  if(finish===2) return randPick(FORM_COMMENTS[2]);
+  if(finish===3) return randPick(FORM_COMMENTS[3]);
+  if(finish > field*0.66) return randPick(FORM_COMMENTS.low);
+  return randPick(FORM_COMMENTS.mid);
+}
+
+/* ---------------- Firebase / 状態 ---------------- */
+var db = null;
+var CONFIG_OK = FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.apiKey.indexOf("YOUR_") !== 0;
+if (CONFIG_OK) {
+  try { firebase.initializeApp(FIREBASE_CONFIG); db = firebase.database(); }
+  catch(e){ CONFIG_OK = false; console.error(e); }
+}
+if (!CONFIG_OK) $("configBanner").style.display = "block";
+
+var myId = localStorage.getItem("baro_pid");
+if (!myId) { myId = "p" + Math.random().toString(36).slice(2,10); localStorage.setItem("baro_pid", myId); }
+var myName = localStorage.getItem("baro_name") || "";
+var roomCode = localStorage.getItem("baro_room") || "";
+var roomRef = null, room = null;
+var selHopes = [], selPeek = null, selVote = null;
+var lastPhase = "", tickTimer = null, raceAnimStarted = 0;
+
+function playersArr(){
+  if (!room || !room.players) return [];
+  return Object.keys(room.players).map(function(id){ var p=room.players[id]; p.id=id; return p; })
+    .sort(function(a,b){ return (a.joinedAt||0)-(b.joinedAt||0); });
+}
+function isHost(){ return room && room.hostId === myId; }
+function game(){ return (room && room.game) || null; }
+function phase(){ return room ? (room.phase || "lobby") : "home"; }
+function phaseMinutes(key){
+  var s = (room && room.settings) || {};
+  var def = { predict:3, hope:1, discuss:3 };
+  return (s[key] != null ? s[key] : def[key]);
+}
+function roomPath(){ return "baroRooms/" + roomCode; }
+
+function attachRoom(){
+  if (!db || !roomCode) return;
+  if (roomRef) roomRef.off();
+  roomRef = db.ref(roomPath());
+  roomRef.on("value", function(snap){
+    room = snap.val();
+    if (!room) { localStorage.removeItem("baro_room"); roomCode=""; render(); return; }
+    render();
+  }, function(err){ showErr("接続エラー: " + err.message); });
+}
+
+/* ---------------- 部屋の作成・参加 ---------------- */
+function createRoom(){
+  var name = $("nameInput").value.trim();
+  if (!name) { showErr("ニックネームを入れてね"); return; }
+  if (!CONFIG_OK) { showErr("Firebase未設定のため部屋を作れません"); return; }
+  myName = name; localStorage.setItem("baro_name", name);
+  var code = String(Math.floor(1000 + Math.random()*9000));
+  roomCode = code; localStorage.setItem("baro_room", code);
+  var data = {
+    hostId: myId, phase: "lobby", raceNo: 0,
+    settings: { predict:3, hope:1, discuss:3 },
+    players: {}
+  };
+  data.players[myId] = { name: name, joinedAt: Date.now() };
+  db.ref(roomPath()).set(data).then(function(){ attachRoom(); })
+    .catch(function(e){ showErr("部屋作成に失敗: " + e.message); });
+}
+function joinRoom(){
+  var name = $("nameInput").value.trim();
+  var code = $("codeInput").value.trim();
+  if (!name) { showErr("ニックネームを入れてね"); return; }
+  if (!/^\d{4}$/.test(code)) { showErr("4桁の部屋コードを入れてね"); return; }
+  if (!CONFIG_OK) { showErr("Firebase未設定のため参加できません"); return; }
+  myName = name; localStorage.setItem("baro_name", name);
+  roomCode = code; localStorage.setItem("baro_room", code);
+  db.ref(roomPath()).once("value").then(function(snap){
+    if (!snap.exists()) { showErr("その部屋が見つかりません"); return; }
+    var r = snap.val();
+    if (r.phase && r.phase !== "lobby" && !(r.players && r.players[myId])) { showErr("ゲーム進行中です（再接続は同じ端末からどうぞ）"); return; }
+    var upd = {}; upd["players/" + myId] = { name: name, joinedAt: (r.players && r.players[myId] && r.players[myId].joinedAt) || Date.now() };
+    db.ref(roomPath()).update(upd).then(function(){ attachRoom(); });
+  }).catch(function(e){ showErr("参加に失敗: " + e.message); });
+}
+function leaveRoom(){
+  if (roomRef) roomRef.off();
+  room = null; roomCode = ""; localStorage.removeItem("baro_room");
+  render();
+}
+
+/* ---------------- ゲーム生成（ホスト） ---------------- */
+function genCourse(){
+  var weather = Math.random() < 0.60 ? "晴" : (Math.random() < 0.62 ? "曇" : "雨");
+  var cond;
+  if (weather === "雨") cond = randPick(["稍重","重","重","不良"]);
+  else cond = Math.random() < 0.78 ? "良" : "稍重";
+  var surf = Math.random() < 0.6 ? "芝" : "ダート";
+  var dist = surf === "芝" ? randPick([1400,1600,1600,1800,2000,2200,2400]) : randPick([1200,1400,1600,1800,1800,2100]);
+  return { venue: randPick(VENUES), surface: surf, distance: dist, weather: weather, condition: cond };
+}
+function genHorses(field, raceNo){
+  var names = shuffle(HORSE_NAMES).slice(0, field);
+  var ranks = shuffle(names.map(function(_,i){ return i; })); // 馬index -> 人気順位(0=1番人気)
+  var base = ODDS_TABLE[field];
+  var horses = names.map(function(nm, i){
+    var rank = ranks[i];
+    var odds = Math.max(1.1, Math.round(base[rank] * (0.8 + Math.random()*0.4) * 10) / 10);
+    // 前走着順：人気上位ほど好成績寄り、たまにズレる
+    var r = Math.random();
+    var finish;
+    var goodP = Math.max(0.06, 0.62 - rank * 0.085);
+    if (r < goodP) finish = 1 + Math.floor(Math.random()*3);
+    else if (r < goodP + 0.35) finish = Math.min(field, 3 + Math.floor(Math.random()*Math.max(1, field-4)));
+    else finish = Math.max(4, field - Math.floor(Math.random()*3));
+    finish = Math.min(field, Math.max(1, finish));
+    var mark = "";
+    if (rank === 0) mark = "◎"; else if (rank === 1) mark = "○"; else if (rank === 2) mark = "▲";
+    else if (rank <= 4) mark = "△"; else if (rank === field-1) mark = "★"; else if (rank === field-2) mark = "×";
+    var comment = formComment(finish, field);
+    if (Math.random() < 0.35) comment = randPick(TRACK_COMMENTS);
+    return { no: i+1, name: nm, rank: rank+1, odds: odds, style: randPick(STYLES), lastFinish: finish, mark: mark, comment: comment };
+  });
+  // 印のズレ：たまに中位同士で印を入れ替える
+  if (field >= 6 && Math.random() < 0.25) {
+    var a = 3 + Math.floor(Math.random()*(field-5)), b = 3 + Math.floor(Math.random()*(field-5));
+    var t = horses[a].mark; horses[a].mark = horses[b].mark; horses[b].mark = t;
+  }
+  assignLooks(horses, raceNo); // 馬名キーワード優先で毛色・勝負服を割り当て、結果を馬オブジェクトに保存
+  return horses;
+}
+function pickWinner(horses){
+  var total = 0, ws = horses.map(function(h){ var w = (1/h.odds) * formFactor(h.lastFinish, horses.length); total += w; return w; });
+  var x = Math.random() * total;
+  for (var i=0;i<ws.length;i++){ x -= ws[i]; if (x <= 0) return i; }
+  return ws.length - 1;
+}
+function startGame(){
+  var ps = playersArr();
+  if (ps.length < 3) { showErr("3人以上でスタートできます"); return; }
+  var setup = SETUP[ps.length]; var field = setup[0];
+  var raceNo = (room.raceNo || 0) + 1;
+  var horses = genHorses(field, raceNo);
+  var g = {
+    horses: horses, course: genCourse(), winner: pickWinner(horses),
+    ticketsPer: setup[1], field: field,
+    hopes: {}, tickets: {}, fieldHorse: null,
+    peeks: {}, peekResults: {}, votes: {}, runoffVotes: {},
+    runoffCandidates: null, result: null,
+    raceSeed: Math.floor(Math.random()*1000000000), raceStartAt: 0
+  };
+  db.ref(roomPath()).update({ phase: "card", raceNo: raceNo, game: g, phaseStartedAt: Date.now() });
+}
+function setPhase(p, extra){
+  var upd = { phase: p, phaseStartedAt: Date.now() };
+  if (extra) for (var k in extra) upd[k] = extra[k];
+  db.ref(roomPath()).update(upd);
+}
+
+/* 希望投票の解決（ホスト） */
+function resolveHopes(){
+  var g = game(); if (!g) return;
+  var ps = playersArr(); var n = g.ticketsPer;
+  var hopes = g.hopes || {};
+  // 未提出はランダムで埋める
+  ps.forEach(function(p){
+    if (!hopes[p.id] || !hopes[p.id].length) {
+      var all = g.horses.map(function(_,i){ return i; });
+      hopes[p.id] = shuffle(all).slice(0, n);
+    }
+  });
+  var assigned = {}; // horseIdx -> pid
+  var got = {}; ps.forEach(function(p){ got[p.id] = []; });
+  function tryAssign(hIdx, pid){ if (assigned[hIdx] == null && got[pid].length < n && got[pid].indexOf(hIdx) < 0) { assigned[hIdx] = pid; got[pid].push(hIdx); return true; } return false; }
+  var horseIdxs = g.horses.map(function(_,i){ return i; });
+  // 1) かぶっていない馬を希望者へ
+  horseIdxs.forEach(function(h){
+    var cont = ps.filter(function(p){ return (hopes[p.id]||[]).indexOf(h) >= 0; });
+    if (cont.length === 1) tryAssign(h, cont[0].id);
+  });
+  // 2) かぶった馬は希望者からランダムで1人
+  shuffle(horseIdxs).forEach(function(h){
+    if (assigned[h] != null) return;
+    var cont = shuffle(ps.filter(function(p){ return (hopes[p.id]||[]).indexOf(h) >= 0 && got[p.id].length < n; }));
+    if (cont.length) tryAssign(h, cont[0].id);
+  });
+  // 3) 外れた人には「誰も選ばなかった馬」からランダム、足りなければ残りの馬から
+  var unhoped = horseIdxs.filter(function(h){ return assigned[h] == null && !ps.some(function(p){ return (hopes[p.id]||[]).indexOf(h) >= 0; }); });
+  var rest = horseIdxs.filter(function(h){ return assigned[h] == null; });
+  var pool = shuffle(unhoped.concat(rest.filter(function(h){ return unhoped.indexOf(h) < 0; })));
+  ps.forEach(function(p){
+    while (got[p.id].length < n && pool.length) { var h = pool.shift(); if (assigned[h] == null) { assigned[h] = p.id; got[p.id].push(h); } }
+  });
+  var leftover = horseIdxs.filter(function(h){ return assigned[h] == null; });
+  var tickets = {}; ps.forEach(function(p){ tickets[p.id] = got[p.id]; });
+  db.ref(roomPath() + "/game").update({ hopes: hopes, tickets: tickets, fieldHorse: leftover.length ? leftover[0] : null });
+  setPhase("tickets");
+}
+
+/* 覗きの未提出を埋める（ホスト） */
+function fillPeeks(){
+  var g = game(); if (!g) return;
+  var ps = playersArr(); var peeks = g.peeks || {}; var results = g.peekResults || {};
+  var upd = {};
+  ps.forEach(function(p){
+    if (!peeks[p.id]) {
+      var t = randPick(ps).id; peeks[p.id] = t;
+      var tt = (g.tickets || {})[t] || [];
+      results[p.id] = tt.length ? randPick(tt) : null;
+      upd["game/peeks/" + p.id] = peeks[p.id];
+      upd["game/peekResults/" + p.id] = results[p.id];
+    }
+  });
+  if (Object.keys(upd).length) db.ref(roomPath()).update(upd);
+}
+
+/* 投票集計（ホスト） */
+function tallyVotes(voteMap, isRunoff){
+  var g = game(); if (!g) return;
+  var ps = playersArr();
+  var counts = {};
+  ps.forEach(function(p){ var v = voteMap[p.id]; if (v != null) counts[v] = (counts[v]||0)+1; });
+  var max = 0; for (var k in counts) if (counts[k] > max) max = counts[k];
+  var tops = Object.keys(counts).filter(function(k){ return counts[k] === max; });
+  if (!isRunoff && tops.length > 1) {
+    setPhase("runoff", { "game/runoffCandidates": tops, "game/runoffVotes": {} });
+    return;
+  }
+  finishGame(tops, isRunoff);
+}
+function finishGame(tops, isRunoff){
+  var g = game(); if (!g) return;
+  var ps = playersArr();
+  var winnerHorse = g.winner;
+  var wolfId = null;
+  ps.forEach(function(p){ if (((g.tickets||{})[p.id]||[]).indexOf(winnerHorse) >= 0) wolfId = p.id; });
+  var payout = Math.round(BET * g.horses[winnerHorse].odds);
+  var winners = [], amounts = {}, reason = "";
+  var tiedPersons = (isRunoff && tops.length > 1) ? tops.filter(function(t){ return t !== "none"; }) : [];
+  var decided = tops.length === 1 ? tops[0] : null;
+  if (!wolfId) {
+    // 平和回
+    if (decided === "none") {
+      winners = ps.map(function(p){ return p.id; });
+      var each0 = Math.floor(payout / winners.length);
+      winners.forEach(function(id){ amounts[id] = each0; });
+      reason = "平和回！場の馬券が当たり。「馬狼はいない」を当てて全員で山分け！";
+    } else {
+      winners = ps.filter(function(p){ return tiedPersons.indexOf(p.id) < 0 && p.id !== decided; }).map(function(p){ return p.id; });
+      reason = "平和回だったのに当てられなかった…配当はなし。";
+    }
+  } else if (tiedPersons.length > 1 || (isRunoff && tops.length > 1)) {
+    // 決選同票：同票の人は全員負け
+    if (tiedPersons.indexOf(wolfId) >= 0) {
+      winners = ps.filter(function(p){ return p.id !== wolfId && tiedPersons.indexOf(p.id) < 0; }).map(function(p){ return p.id; });
+      var each1 = winners.length ? Math.floor(payout / winners.length) : 0;
+      winners.forEach(function(id){ amounts[id] = each1; });
+      reason = "決選同票で両者（全員）負け。馬狼が含まれていたので、残りの村人で山分け！";
+    } else {
+      winners = [wolfId]; amounts[wolfId] = payout;
+      reason = "決選同票で両者（全員）負け。馬狼は含まれておらず、馬狼の独り勝ち！";
+    }
+  } else if (decided === wolfId) {
+    winners = ps.filter(function(p){ return p.id !== wolfId; }).map(function(p){ return p.id; });
+    var each2 = Math.floor(payout / winners.length);
+    winners.forEach(function(id){ amounts[id] = each2; });
+    reason = "馬狼を見破った！村人で配当を山分け！";
+  } else if (decided === "none") {
+    winners = [wolfId]; amounts[wolfId] = payout;
+    reason = "「馬狼はいない」に決まったが馬狼はいた！馬狼の逃げ切り独り勝ち！";
+  } else {
+    winners = [wolfId]; amounts[wolfId] = payout;
+    reason = "外した！馬狼の逃げ切り独り勝ち！";
+  }
+  var result = { wolfId: wolfId, winners: winners, amounts: amounts, payout: payout, reason: reason, decided: decided, tiedPersons: tiedPersons };
+  db.ref(roomPath() + "/game").update({ result: result });
+  setPhase("result");
+}
+
+/* ---------------- アクション ---------------- */
+function submitHopes(){
+  var g = game(); if (!g) return;
+  if (selHopes.length !== g.ticketsPer) { showErr("欲しい馬を" + g.ticketsPer + "頭選んでね"); return; }
+  var upd = {}; upd["game/hopes/" + myId] = selHopes;
+  db.ref(roomPath()).update(upd);
+}
+function toggleHope(idx){
+  var g = game(); if (!g) return;
+  var i = selHopes.indexOf(idx);
+  if (i >= 0) selHopes.splice(i,1);
+  else { if (selHopes.length >= g.ticketsPer) { showErr("選べるのは" + g.ticketsPer + "頭まで"); return; } selHopes.push(idx); }
+  render();
+}
+function doPeek(targetId){
+  var g = game(); if (!g) return;
+  var tt = (g.tickets || {})[targetId] || [];
+  var res = tt.length ? randPick(tt) : null;
+  var upd = {}; upd["game/peeks/" + myId] = targetId; upd["game/peekResults/" + myId] = res;
+  db.ref(roomPath()).update(upd);
+}
+function submitVote(v){
+  var upd = {}; upd["game/" + (phase() === "runoff" ? "runoffVotes" : "votes") + "/" + myId] = v;
+  selVote = v;
+  db.ref(roomPath()).update(upd);
+}
+function hostNext(){
+  var p = phase(); var g = game();
+  if (!isHost()) return;
+  if (p === "card") setPhase("hope");
+  else if (p === "hope") resolveHopes();
+  else if (p === "tickets") setPhase("race", { "game/raceStartAt": Date.now() });
+  else if (p === "race") setPhase("peek");
+  else if (p === "peek") { fillPeeks(); setPhase("discuss"); }
+  else if (p === "discuss") setPhase("vote", { "game/votes": {} });
+  else if (p === "vote") {
+    // 未投票はランダムで埋めて集計
+    var ps = playersArr(); var votes = (g && g.votes) || {}; var upd = {};
+    ps.forEach(function(pl){ if (votes[pl.id] == null) { votes[pl.id] = randPick(ps.map(function(x){ return x.id; }).concat(["none"])); upd["game/votes/" + pl.id] = votes[pl.id]; } });
+    if (Object.keys(upd).length) db.ref(roomPath()).update(upd);
+    setTimeout(function(){ tallyVotes(votes, false); }, Object.keys(upd).length ? 700 : 0);
+  }
+  else if (p === "runoff") {
+    var ps2 = playersArr(); var rv = (g && g.runoffVotes) || {}; var cands = (g && g.runoffCandidates) || []; var upd2 = {};
+    ps2.forEach(function(pl){ if (rv[pl.id] == null) { rv[pl.id] = randPick(cands); upd2["game/runoffVotes/" + pl.id] = rv[pl.id]; } });
+    if (Object.keys(upd2).length) db.ref(roomPath()).update(upd2);
+    setTimeout(function(){ tallyVotes(rv, true); }, Object.keys(upd2).length ? 700 : 0);
+  }
+}
+
+/* ホスト用オート進行チェック（全員提出で次へ進める状態にする／レース終了で覗きへ） */
+setInterval(function(){
+  if (!room || !isHost()) return;
+  var p = phase(); var g = game(); if (!g) return;
+  var ps = playersArr();
+  if (p === "race" && g.raceStartAt && Date.now() - g.raceStartAt > RACE_MS + 1500) setPhase("peek");
+  if (p === "hope" && ps.length && ps.every(function(pl){ return ((g.hopes||{})[pl.id]||[]).length >= g.ticketsPer; })) resolveHopes();
+  if (p === "peek" && ps.length && ps.every(function(pl){ return (g.peeks||{})[pl.id]; })) { /* 全員完了：ホストボタンで進行 */ }
+}, 1200);
+
+/* ---------------- 描画 ---------------- */
+function timerHtml(minutes){
+  return '<div class="timer" data-timer="' + minutes + '">--:--</div><div class="small center">※タイマーは警告のみ。進行はホストが行います</div>';
+}
+function paperHtml(showWinner){
+  var g = game(); if (!g) return "";
+  var c = g.course || {};
+  var rows = g.horses.map(function(h, i){
+    var cls = (i % 2 ? "alt" : "") + (showWinner && g.winner === i ? " win" : "");
+    return '<tr class="' + cls + '"><td>' + h.no + '</td><td style="font-weight:900;">' + esc(h.mark) + '</td><td class="name">' + esc(h.name) + '</td><td>' + h.rank + '</td><td>' + Number(h.odds).toFixed(1) + '</td><td>' + esc(h.style) + '</td><td>' + h.lastFinish + '着</td><td class="comment">' + esc(h.comment) + '</td></tr>';
+  }).join("");
+  return '<div class="paper"><div class="p-title">馬狼新聞</div>' +
+    '<div class="p-meta">第' + (room.raceNo || 1) + 'レース　' + esc(c.venue||"") + '競馬場　' + esc(c.surface||"") + (c.distance||"") + 'm　' + esc(c.weather||"") + '・馬場：' + esc(c.condition||"") + '</div>' +
+    '<table class="bachu"><tr><th>馬番</th><th>印</th><th>馬名</th><th>人気</th><th>オッズ</th><th>脚質</th><th>前走</th><th>短評</th></tr>' + rows + '</table>' +
+    '<div class="honshi">本紙の見解：◎を中心に、前走の内容と馬場への適性がカギ。人気薄の伏兵にも注意。</div>' +
+    '<div class="legend"><b>印の解説</b>　◎ 本命（一番勝ちそう）　○ 対抗　▲ 単穴（本命を負かすかも）　△ 連下（2〜3着なら）　× 3着ならワンチャン　★ 大穴（一発大駆けがあるかも）</div></div>';
+}
+function myTicketsHtml(){
+  var g = game(); if (!g || !g.tickets) return "";
+  var mine = (g.tickets || {})[myId]; if (!mine || !mine.length) return "";
+  return mine.map(function(h){
+    var horse = g.horses[h];
+    return '<div class="ticket">🎫 あなたの馬券：<b>' + horse.no + '番 ' + esc(horse.name) + '</b>（' + horse.rank + '番人気・' + Number(horse.odds).toFixed(1) + '倍）　賭け金 ' + yen(BET) + ' → 当たれば <span class="money">' + yen(Math.round(BET * horse.odds)) + '</span></div>';
+  }).join("");
+}
+function myPeekHtml(){
+  var g = game(); if (!g || !g.peeks || !g.peeks[myId]) return "";
+  var t = playersArr().filter(function(p){ return p.id === g.peeks[myId]; })[0];
+  var res = (g.peekResults || {})[myId];
+  if (res == null) return '<div class="card">🔍 覗き結果：<b>' + esc(t ? t.name : "?") + '</b> さんの馬券は見られなかった</div>';
+  var horse = g.horses[res];
+  return '<div class="card">🔍 あなたの覗き記録：<b>' + esc(t ? t.name : "?") + '</b> さんの馬券は <b>' + horse.no + '番 ' + esc(horse.name) + '</b> だった（この情報はあなただけが見ています）</div>';
+}
+function hostNextBtn(label){
+  if (!isHost()) return '<div class="small center">ホストの進行を待っています…</div>';
+  return '<button onclick="hostNext()">' + esc(label) + '</button>';
+}
+function submittedList(key){
+  var g = game(); var ps = playersArr();
+  return '<ul class="plist">' + ps.map(function(p){
+    var done = g && g[key] && g[key][p.id] != null && (key !== "hopes" || ((g.hopes[p.id]||[]).length >= g.ticketsPer));
+    return '<li><span>' + esc(p.name) + (p.id === room.hostId ? ' <span class="tag host">ホスト</span>' : '') + '</span><span class="tag ' + (done ? "done" : "") + '">' + (done ? "✅ 済" : "⏳ まだ") + '</span></li>';
+  }).join("") + '</ul>';
+}
+
+function render(){
+  var app = $("app");
+  var p = phase();
+  if (p !== lastPhase) { lastPhase = p; selVote = null; if (p !== "hope") selHopes = []; raceAnimStarted = 0; }
+  if (!room) { renderHome(app); startTick(null); return; }
+  var g = game();
+  if (p === "lobby") renderLobby(app);
+  else if (p === "card") { app.innerHTML = '<div class="phase-name">出走表 ＆ 予想タイム</div>' + paperHtml(false) + '<div class="card"><h2>🗣️ 予想タイム（' + phaseMinutes("predict") + '分）</h2>' + timerHtml(phaseMinutes("predict")) + '<p class="small">出走表を見ながらボイチャで予想を話し合おう。この時間はまだ投票しません。</p>' + hostNextBtn("希望投票へ進む ▶") + '</div>'; startTick(phaseMinutes("predict")); }
+  else if (p === "hope") renderHope(app);
+  else if (p === "tickets") { app.innerHTML = '<div class="phase-name">馬券配布</div><div class="card"><h2>🎫 馬券が配られました</h2>' + myTicketsHtml() + '<p class="small">馬券はあなただけが見えます。希望が通ったかどうかも秘密です。</p>' + hostNextBtn("レース開始 🏇") + '</div>'; startTick(null); }
+  else if (p === "race") renderRace(app);
+  else if (p === "peek") renderPeek(app);
+  else if (p === "discuss") { app.innerHTML = '<div class="phase-name">議論</div>' + myPeekHtml() + '<div class="card"><h2>🗣️ 議論タイム（' + phaseMinutes("discuss") + '分）</h2>' + timerHtml(phaseMinutes("discuss")) + '<p class="small">誰が当たり馬券（勝ち馬 ' + (g ? g.horses[g.winner].no + '番 ' + esc(g.horses[g.winner].name) : '') + '）を持っている＝馬狼か話し合おう。覗き結果を言うか嘘をつくかは自由です。</p>' + hostNextBtn("投票へ進む ▶") + '</div>' + '<div class="card"><h2>🎫 自分の馬券</h2>' + myTicketsHtml() + '</div>'; startTick(phaseMinutes("discuss")); }
+  else if (p === "vote" || p === "runoff") renderVote(app, p === "runoff");
+  else if (p === "result") renderResult(app);
+  else { app.innerHTML = ""; startTick(null); }
+}
+
+function renderHome(app){
+  app.innerHTML = '<div class="card"><h2>入室</h2>' +
+    '<input type="text" id="nameInput" placeholder="ニックネーム" value="' + esc(myName) + '" maxlength="12">' +
+    '<button onclick="createRoom()">部屋を作る</button>' +
+    '<div style="height:10px"></div>' +
+    '<input type="text" id="codeInput" placeholder="部屋コード（4桁）" maxlength="4" inputmode="numeric">' +
+    '<button class="sub-btn" onclick="joinRoom()">部屋に入る</button>' +
+    '<p class="small">3〜8人用。部屋を作った人がホストになり、みんなの進行を担当します。合言葉は部屋コードを友達に伝えるだけ。</p></div>';
+}
+function renderLobby(app){
+  var ps = playersArr();
+  var s = room.settings || {};
+  var setHtml = "";
+  if (isHost()) {
+    setHtml = '<div class="card"><h2>⚙️ 設定（ホスト）</h2>' +
+      '<div class="row"><label class="small">予想タイム（分）<br><input type="number" id="setPredict" min="0" max="30" value="' + (s.predict!=null?s.predict:3) + '"></label>' +
+      '<label class="small">希望投票（分）<br><input type="number" id="setHope" min="0" max="10" value="' + (s.hope!=null?s.hope:1) + '"></label>' +
+      '<label class="small">議論（分）<br><input type="number" id="setDiscuss" min="0" max="30" value="' + (s.discuss!=null?s.discuss:3) + '"></label></div>' +
+      '<button class="sub-btn" onclick="saveSettings()">設定を保存</button></div>';
+  } else {
+    setHtml = '<div class="card"><h2>⚙️ 設定</h2><p class="small">予想 ' + (s.predict!=null?s.predict:3) + '分 ／ 希望投票 ' + (s.hope!=null?s.hope:1) + '分 ／ 議論 ' + (s.discuss!=null?s.discuss:3) + '分（タイマーは警告のみ）</p></div>';
+  }
+  app.innerHTML = '<div class="card"><h2>部屋コード：' + esc(roomCode) + '</h2><p class="small">友達にこのコードを伝えてね。次は第' + ((room.raceNo||0)+1) + 'レースです。</p>' +
+    '<ul class="plist">' + ps.map(function(pl){ return '<li><span>' + esc(pl.name) + '</span>' + (pl.id === room.hostId ? '<span class="tag host">ホスト</span>' : '') + '</li>'; }).join("") + '</ul>' +
+    (isHost() ? '<button onclick="startGame()" ' + (ps.length < 3 ? "disabled" : "") + '>🏇 レースを始める（3〜8人）</button>' + (ps.length < 3 ? '<p class="small">あと' + (3-ps.length) + '人待っています…</p>' : '') : '<p class="small">ホストがレースを始めるのを待っています…</p>') +
+    '<button class="sub-btn" onclick="leaveRoom()">退室する</button></div>' + setHtml;
+  startTick(null);
+}
+function saveSettings(){
+  var upd = { settings: { predict: Math.max(0, parseInt($("setPredict").value||"3",10)), hope: Math.max(0, parseInt($("setHope").value||"1",10)), discuss: Math.max(0, parseInt($("setDiscuss").value||"3",10)) } };
+  db.ref(roomPath()).update(upd);
+}
+function renderHope(app){
+  var g = game();
+  var mine = (g.hopes || {})[myId];
+  var done = mine && mine.length >= g.ticketsPer;
+  var btns = g.horses.map(function(h, i){
+    return '<button class="pick ' + (selHopes.indexOf(i) >= 0 ? "on" : "") + '" onclick="toggleHope(' + i + ')">' + (selHopes.indexOf(i) >= 0 ? "✅ " : "") + h.no + '番 ' + esc(h.name) + '（' + h.rank + '番人気・' + Number(h.odds).toFixed(1) + '倍／前走' + h.lastFinish + '着）</button>';
+  }).join("");
+  app.innerHTML = '<div class="phase-name">希望投票</div>' + paperHtml(false) +
+    '<div class="card"><h2>🙋 欲しい馬券を選ぼう（' + g.ticketsPer + '頭）</h2>' + timerHtml(phaseMinutes("hope")) +
+    (done ? '<p>✅ 提出済みです。みんなが揃うと配布されます。</p>' : btns + '<button onclick="submitHopes()">この' + g.ticketsPer + '頭で提出</button>') +
+    '<p class="small">かぶった馬は希望者の中からランダムで1人に、外れた人には誰も選ばなかった馬からランダムで配られます。未提出のまま時間切れになるとランダムで自動選択されます。</p></div>' +
+    '<div class="card"><h2>提出状況</h2>' + submittedList("hopes") + hostNextBtn("未提出を自動選択して配布する") + '</div>';
+  startTick(phaseMinutes("hope"));
+}
+function renderPeek(app){
+  var g = game();
+  var done = g.peeks && g.peeks[myId];
+  var ps = playersArr();
+  var btns = ps.map(function(pl){
+    return '<button class="pick" onclick="doPeek(\'' + pl.id + '\')">🔍 ' + esc(pl.name) + ' さんの馬券を覗く' + (pl.id === myId ? "（自分）" : "") + '</button>';
+  }).join("");
+  app.innerHTML = '<div class="phase-name">覗きフェイズ</div><div class="card"><h2>🏆 勝ち馬は ' + g.horses[g.winner].no + '番 ' + esc(g.horses[g.winner].name) + '！</h2><p class="small">この馬の馬券を持っている人が馬狼です。</p></div>' +
+    myTicketsHtml() +
+    '<div class="card"><h2>🔍 誰の馬券を覗く？</h2>' + (done ? myPeekHtml() : btns) + '<p class="small">選んだ人の馬券を1枚だけランダムで見られます。結果はあなただけに表示されます。</p></div>' +
+    '<div class="card"><h2>覗き状況</h2>' + submittedList("peeks") + hostNextBtn("議論へ進む ▶（未選択はランダム）") + '</div>';
+  startTick(null);
+}
+function renderVote(app, isRunoff){
+  var g = game();
+  var key = isRunoff ? "runoffVotes" : "votes";
+  var mine = (g[key] || {})[myId];
+  var cands = isRunoff ? (g.runoffCandidates || []) : playersArr().map(function(p){ return p.id; }).concat(["none"]);
+  var ps = playersArr();
+  function label(v){ if (v === "none") return "🕊️ 馬狼はいない"; var t = ps.filter(function(p){ return p.id === v; })[0]; return "🗳️ " + esc(t ? t.name : "?") + (v === myId ? "（自分）" : ""); }
+  var btns = cands.map(function(v){ return '<button class="pick ' + (mine === v ? "on" : "") + '" onclick="submitVote(\'' + v + '\')">' + label(v) + '</button>'; }).join("");
+  app.innerHTML = '<div class="phase-name">' + (isRunoff ? "決選投票" : "投票") + '</div>' + myPeekHtml() +
+    '<div class="card"><h2>' + (isRunoff ? "⚖️ 決選投票：同票だった候補から1つ選ぼう" : "🗳️ 馬狼だと思う人に投票しよう") + '</h2>' + btns +
+    (mine != null ? '<p>✅ 投票済み（変更もできます）</p>' : '') +
+    '<p class="small">自分にも投票できます。同票の場合は決選投票、決選でも同票なら同票の人は全員負けになります。</p></div>' +
+    '<div class="card"><h2>投票状況</h2>' + submittedList(key) + (isHost() ? '<button class="warn-btn" onclick="hostNext()">全員の投票を締め切って集計する</button>' : '<div class="small center">ホストの集計を待っています…</div>') + '</div>' +
+    '<div class="card"><h2>🎫 自分の馬券</h2>' + myTicketsHtml() + '</div>';
+  startTick(null);
+}
+
+/* レース演出：勝ち馬が1着になるよう、各馬の進み具合をシード付きで決定的に計算（全員同期）
+   ・スタートは全馬同時：全頭とも t=0 で位置0、同じ瞬間に走り出す（馬ごとの遅延は付けない）
+   ・後退禁止：進行関数は t に対して単調非減少で、横揺れは入れない。さらにフレーム側でも前フレーム位置でクランプする */
+
+/* 毛色パレット（馬ごとに被らないよう index で割り当てる。たてがみ・尾・脚の色も連動） */
+var COATS = [
+  { id:"鹿毛",     body:"#8b5a2b", mane:"#2f1d0e", leg:"#6e4520" },
+  { id:"黒鹿毛",   body:"#4e3421", mane:"#17100a", leg:"#38261a" },
+  { id:"栗毛",     body:"#a85f24", mane:"#8a4d1a", leg:"#8f551f" },
+  { id:"芦毛",     body:"#c9c9ce", mane:"#9898a0", leg:"#a8a8ae" },
+  { id:"青毛",     body:"#35322f", mane:"#141210", leg:"#262422" },
+  { id:"白毛",     body:"#f4f1ea", mane:"#ddd5c2", leg:"#d8d2c4" },
+  { id:"青鹿毛",   body:"#3e2a18", mane:"#0f0b06", leg:"#2c1e10" },
+  { id:"栃栗毛",   body:"#6e3418", mane:"#93491f", leg:"#552a12" },
+  { id:"尾花栗毛", body:"#bd7c2e", mane:"#f4cf6e", leg:"#9c6524" }  // 体は栗色、たてがみ・尾は明るい金色
+];
+/* 騎手の勝負服パレット（地色＋柄色＋柄＋帽子色。馬ごとに被らないよう index で割り当てる） */
+var SILKS = [
+  { c1:"#e53935", c2:"#ffffff", pat:"stripe",  cap:"#e53935" },
+  { c1:"#1e5aa8", c2:"#ffd54f", pat:"diamond", cap:"#ffd54f" },
+  { c1:"#43a047", c2:"#ffffff", pat:"check",   cap:"#43a047" },
+  { c1:"#8e24aa", c2:"#ffe082", pat:"star",    cap:"#8e24aa" },
+  { c1:"#fb8c00", c2:"#263238", pat:"sash",    cap:"#263238" },
+  { c1:"#00897b", c2:"#ffffff", pat:"dots",    cap:"#ffffff" },
+  { c1:"#3949ab", c2:"#ef5350", pat:"halves",  cap:"#ef5350" },
+  { c1:"#f9a825", c2:"#4e342e", pat:"plain",   cap:"#4e342e" },
+  { id:"pink",  c1:"#f48fb1", c2:"#ffffff", pat:"sash",   cap:"#f48fb1" },  // サクラ・ピンク系の名前用
+  { id:"green", c1:"#2e7d32", c2:"#ffffff", pat:"stripe", cap:"#2e7d32" }   // シバ・緑系の名前用
+];
+/* ゼッケン（鞍布）の色＝馬番カラー（1:白 2:黒 3:赤 4:青 5:黄 6:緑 7:橙 8:桃）と文字色 */
+var NUM_CLOTH = [
+  { bg:"#ffffff", fg:"#222222" }, { bg:"#222222", fg:"#ffffff" },
+  { bg:"#e53935", fg:"#ffffff" }, { bg:"#1e5aa8", fg:"#ffffff" },
+  { bg:"#ffd54f", fg:"#222222" }, { bg:"#43a047", fg:"#ffffff" },
+  { bg:"#fb8c00", fg:"#222222" }, { bg:"#f48fb1", fg:"#222222" }
+];
+/* 馬名キーワード → 毛色／勝負服の対応ルール（上から順に判定し、最初に当たったものを採用） */
+var COAT_RULES = [
+  { keys:["モチモチ"], coat:"白毛" },      // モチモチ産駒は白毛
+  { keys:["スギチャン"], coat:"芦毛" },    // スギチャン産駒は芦毛（銀っぽいグレー）
+  { keys:["ユキ","雪","シロ","白","ホワイト"], coat:"白毛" },
+  { keys:["ヨル","夜","クロ","黒","ブラック"], coat:"青毛" },
+  { keys:["グレー","灰","アシゲ","銀","シルバー"], coat:"芦毛" },
+  { keys:["キン","金","ゴールド"], coat:"尾花栗毛" },
+  { keys:["カラアゲ","クリ","栗","アカ","赤","紅"], coat:"栗毛" },
+  { keys:["ドロン","ドロ","茶","チョコ","ブラウン"], coat:"鹿毛" },
+  { keys:["アオ","青","ブルー"], coat:"青鹿毛" }
+];
+var SILK_RULES = [
+  { keys:["サクラ","桜","ピンク"], silk:"pink" },
+  { keys:["シバ","芝","ミドリ","緑","グリーン"], silk:"green" }
+];
+/* この3ファミリーは色キーワード対応の対象外（通常割り当て）。「オハタムキング」の「キン」等の誤判定も防ぐ */
+var NO_COAT_RULE_PREFIX = ["ミータマ","オハタム","ネコマル"];
+function ruleMatch(rules, name, prop){
+  for (var n = 0; n < NO_COAT_RULE_PREFIX.length; n++)
+    if (name.indexOf(NO_COAT_RULE_PREFIX[n]) === 0) return null;
+  for (var i = 0; i < rules.length; i++)
+    for (var j = 0; j < rules[i].keys.length; j++)
+      if (name.indexOf(rules[i].keys[j]) >= 0) return rules[i][prop];
+  return null;
+}
+function paletteIdxById(arr, id){
+  for (var i = 0; i < arr.length; i++) if (arr[i].id === id) return i;
+  return -1;
+}
+/* 毛色・勝負服の割り当て（ホストが生成し、馬オブジェクトに coatIdx / silkIdx として保存して全員で一致させる）
+   1st pass：馬名キーワードで決まる色を優先。
+     毛色はキーワード対応同士の重複を許可する（例：ユキ系とモチモチ産駒が同レースに出たら両方とも白毛）。
+     勝負服は従来通り先勝ちで、取り合いに負けた方は通常割り当てへ（全頭相異なる）
+   2nd pass：キーワード対応のない馬に従来のローテーション順で、未使用の毛色から割り当て
+     （キーワード馬が使っている毛色も避けるので、通常馬同士・キーワード馬との重複は起きない） */
+function assignLooks(horses, raceNo){
+  var raceOff = Math.max(0, (raceNo || 1) - 1);
+  var usedCoat = {}, usedSilk = {};
+  horses.forEach(function(h){
+    var cid = ruleMatch(COAT_RULES, h.name, "coat");
+    if (cid) { var ci = paletteIdxById(COATS, cid); if (ci >= 0) { h.coatIdx = ci; usedCoat[ci] = true; } }
+    var sid = ruleMatch(SILK_RULES, h.name, "silk");
+    if (sid) { var si = paletteIdxById(SILKS, sid); if (si >= 0 && !usedSilk[si]) { h.silkIdx = si; usedSilk[si] = true; } }
+  });
+  horses.forEach(function(h, idx){
+    if (h.coatIdx == null) {
+      for (var k = 0; k < COATS.length; k++) { var ci2 = (idx + raceOff + k) % COATS.length; if (!usedCoat[ci2]) { h.coatIdx = ci2; usedCoat[ci2] = true; break; } }
+    }
+    if (h.silkIdx == null) {
+      for (var k2 = 0; k2 < SILKS.length; k2++) { var si2 = (idx + raceOff * 3 + k2) % SILKS.length; if (!usedSilk[si2]) { h.silkIdx = si2; usedSilk[si2] = true; break; } }
+    }
+  });
+}
+/* 右向きに走る「馬＋騎手」のフラットイラストを色パラメータで生成する */
+function horseSvg(h, idx){
+  var raceOff = Math.max(0, (room && room.raceNo ? room.raceNo : 1) - 1);
+  var coat = COATS[h.coatIdx != null ? h.coatIdx : (idx + raceOff) % COATS.length];
+  var silk = SILKS[h.silkIdx != null ? h.silkIdx : (idx + raceOff * 3) % SILKS.length];
+  var cloth = NUM_CLOTH[(h.no - 1) % NUM_CLOTH.length];
+  var clipId = "silk" + idx;
+  // 勝負服の柄（胴部分にクリップして重ねる）
+  var pat = "";
+  var bx = 50, by = 2, bw = 42, bh = 24; // 胴のおおよその範囲
+  if (silk.pat === "stripe") {
+    pat = '<rect x="'+bx+'" y="'+(by+5)+'" width="'+bw+'" height="4.5" fill="'+silk.c2+'"/><rect x="'+bx+'" y="'+(by+14)+'" width="'+bw+'" height="4.5" fill="'+silk.c2+'"/>';
+  } else if (silk.pat === "check") {
+    for (var cy = 0; cy < 3; cy++) for (var cx = 0; cx < 5; cx++)
+      if ((cx + cy) % 2 === 0) pat += '<rect x="'+(bx+cx*8.4)+'" y="'+(by+cy*8)+'" width="8.4" height="8" fill="'+silk.c2+'" opacity="0.9"/>';
+  } else if (silk.pat === "diamond") {
+    for (var dx = 0; dx < 3; dx++) for (var dy = 0; dy < 2; dy++)
+      pat += '<polygon points="'+(bx+8+dx*14)+','+(by+3+dy*11)+' '+(bx+13+dx*14)+','+(by+8+dy*11)+' '+(bx+8+dx*14)+','+(by+13+dy*11)+' '+(bx+3+dx*14)+','+(by+8+dy*11)+'" fill="'+silk.c2+'"/>';
+  } else if (silk.pat === "star") {
+    pat = '<polygon points="66,6 68.2,11.5 74,11.8 69.5,15.4 71,21 66,17.8 61,21 62.5,15.4 58,11.8 63.8,11.5" fill="'+silk.c2+'"/>';
+  } else if (silk.pat === "sash") {
+    pat = '<polygon points="'+(bx+2)+','+(by+bh)+' '+(bx+22)+','+by+' '+(bx+32)+','+by+' '+(bx+12)+','+(by+bh)+'" fill="'+silk.c2+'"/>';
+  } else if (silk.pat === "dots") {
+    [[58,8],[70,14],[80,7],[63,19],[76,21],[86,15]].forEach(function(d){ pat += '<circle cx="'+d[0]+'" cy="'+d[1]+'" r="2.6" fill="'+silk.c2+'"/>'; });
+  } else if (silk.pat === "halves") {
+    pat = '<rect x="'+(bx+bw/2)+'" y="'+by+'" width="'+(bw/2)+'" height="'+bh+'" fill="'+silk.c2+'"/>';
+  }
+  return '<svg viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + esc(h.name) + '">' +
+    '<defs><clipPath id="' + clipId + '"><path d="M56 22 Q57 8 70 4 L84 6 Q89 8 86 15 L74 24 L60 26 Z"/></clipPath></defs>' +
+    // 尾（左側）
+    '<path d="M20 30 Q4 26 3 40 Q10 44 18 42 Q14 36 20 30 Z" fill="' + coat.mane + '"/>' +
+    // 奥側の脚（少し濃い色）
+    '<path d="M30 44 L10 58 L13 62 L34 50 Z" fill="' + coat.leg + '"/>' +
+    '<path d="M84 42 L104 54 L106 49 L88 38 Z" fill="' + coat.leg + '"/>' +
+    // 胴体
+    '<path d="M20 30 Q20 18 36 16 L76 14 Q94 14 97 26 Q99 38 86 43 L38 46 Q22 45 20 30 Z" fill="' + coat.body + '"/>' +
+    // 首と頭（右向き）
+    '<path d="M82 18 Q92 4 106 1 L115 3 Q118 7 112 12 L100 18 Q103 28 94 33 L84 30 Q80 24 82 18 Z" fill="' + coat.body + '"/>' +
+    '<polygon points="103,3 107,-3 110,3" fill="' + coat.body + '"/>' +
+    // たてがみ
+    '<path d="M84 16 Q92 4 103 0 L104 5 Q95 9 89 20 Q85 22 84 16 Z" fill="' + coat.mane + '"/>' +
+    '<circle cx="108" cy="8" r="1.6" fill="#222"/>' +
+    // 手前側の脚（ギャロップ：前脚は前方、後脚は後方へ）
+    '<path d="M26 45 L4 56 L6 61 L30 52 Z" fill="' + coat.body + '"/>' +
+    '<path d="M88 43 L114 50 L113 56 L86 49 Z" fill="' + coat.body + '"/>' +
+    // ゼッケン（鞍布・馬番カラー＋馬番）
+    '<path d="M50 17 L76 16 L79 35 L53 36 Z" fill="' + cloth.bg + '" stroke="#00000033" stroke-width="1"/>' +
+    '<text x="66" y="31" font-size="14" font-weight="900" text-anchor="middle" fill="' + cloth.fg + '" font-family="sans-serif">' + h.no + '</text>' +
+    // 騎手：脚（白い乗馬ズボン＋黒ブーツ）
+    '<path d="M62 24 L74 24 L72 38 L66 38 Z" fill="#f5f5f5"/>' +
+    '<path d="M66 36 L73 36 L73 44 L67 44 Z" fill="#212121"/>' +
+    // 騎手：胴（勝負服＋柄）
+    '<path d="M56 22 Q57 8 70 4 L84 6 Q89 8 86 15 L74 24 L60 26 Z" fill="' + silk.c1 + '"/>' +
+    '<g clip-path="url(#' + clipId + ')">' + pat + '</g>' +
+    // 騎手：腕（袖は柄色）→ 手綱
+    '<path d="M80 12 L98 20 L96 24 L78 17 Z" fill="' + silk.c2 + '"/>' +
+    '<path d="M97 22 Q104 26 108 22" stroke="#5d4037" stroke-width="1.6" fill="none"/>' +
+    // 騎手：頭（肌＋帽子）
+    '<circle cx="88" cy="3" r="5.5" fill="#f2c79b"/>' +
+    '<path d="M82.5 3 a5.5 5.5 0 0 1 11 0 Z" fill="' + silk.cap + '"/>' +
+    '<rect x="82" y="2.4" width="12" height="2" rx="1" fill="' + silk.cap + '"/>' +
+    '</svg>';
+}
+/* 脚質ごとの進み方の形（どれも t に対して単調非減少：0→1） */
+function raceShape(style, t){
+  if (style === "逃げ") return 1 - Math.pow(1 - t, 2.4);       // 序盤から飛ばす
+  if (style === "先行") return 1 - Math.pow(1 - t, 1.7);       // 前の方につける
+  if (style === "差し") return Math.pow(t, 1.7);               // 後半に伸びる
+  if (style === "追い込み") return Math.pow(t, 2.6);           // 終盤に一気に伸びる
+  return t;
+}
+function racePos(g, idx, t, rnd){
+  // 全馬 t=0 で 0 から同時スタート。位置は t の単調非減少関数（後退しない）
+  var blend = 0.25 + rnd() * 0.20;                    // 脚質の形と等速の混ぜ具合
+  var fin = (idx === g.winner) ? 1.0 : 0.84 + rnd() * 0.13; // 勝ち馬だけゴール(1.0)に届く
+  var p = fin * ((1 - blend) * raceShape(g.horses[idx].style, t) + blend * t);
+  return Math.max(0, Math.min(1, p));
+}
+function renderRace(app){
+  var g = game();
+  var lanes = g.horses.map(function(h, i){
+    return '<div class="lane"><span class="lname">' + h.no + '. ' + esc(h.name) + '</span><div class="goal"></div><span class="horse-run" id="run' + i + '" style="left:12%;">' + horseSvg(h, i) + '</span></div>';
+  }).join("");
+  app.innerHTML = '<div class="phase-name">レース</div><div class="commentary" id="commentary">🏁 第' + (room.raceNo||1) + 'レース、スタート！</div>' +
+    '<div class="card" style="padding:8px;">' + lanes + '</div>' + myTicketsHtml() +
+    (isHost() ? '<button class="sub-btn" onclick="hostNext()">レースをスキップして覗きへ ▶</button>' : '<div class="small center">レース終了までお待ちください…</div>');
+  startTick(null);
+  if (raceAnimStarted === g.raceStartAt) return;
+  raceAnimStarted = g.raceStartAt;
+  var startAt = g.raceStartAt || Date.now();
+  var seeds = g.horses.map(function(_, i){ return seededRand((g.raceSeed || 1) + i * 7919); });
+  var pre = g.horses.map(function(_, i){ var r = seeds[i]; var arr = []; for (var k = 0; k < 8; k++) arr.push(r()); return arr; });
+  var lastComm = "";
+  var prevPos = g.horses.map(function(){ return 0; }); // 後退防止クランプ用：前フレーム位置
+  function frame(){
+    if (!room || phase() !== "race") return;
+    var g2 = game(); if (!g2) return;
+    var el = Math.max(0, Date.now() - startAt);
+    var t = Math.min(1, el / RACE_MS);
+    var positions = g2.horses.map(function(_, i){
+      var vals = pre[i].slice();
+      var vi = 0; var rnd = function(){ return vals[vi++ % vals.length]; };
+      return racePos(g2, i, t, rnd);
+    });
+    positions.forEach(function(pos, i){
+      // 絶対に後退させない：前フレームの位置を下回ったら前フレーム位置で止める
+      if (pos < prevPos[i]) pos = prevPos[i];
+      prevPos[i] = pos;
+      var elx = document.getElementById("run" + i);
+      if (elx) {
+        elx.style.left = (12 + pos * 80) + "%";
+        // 横揺れは禁止。走りの上下動（バウンス）だけを transform で付ける
+        var bounce = t >= 1 ? 0 : Math.abs(Math.sin(el / 95 + i * 1.7)) * 3;
+        elx.style.transform = "translateY(" + bounce.toFixed(2) + "px)";
+      }
+    });
+    var order = positions.map(function(p, i){ return i; }).sort(function(a, b){ return positions[b] - positions[a]; });
+    var lead = g2.horses[order[0]];
+    var comm = "";
+    if (t >= 1) comm = "🏆 ゴール！勝ったのは " + g2.horses[g2.winner].no + "番 " + g2.horses[g2.winner].name + "（" + g2.horses[g2.winner].rank + "番人気・" + Number(g2.horses[g2.winner].odds).toFixed(1) + "倍）！配当は " + yen(Math.round(BET * g2.horses[g2.winner].odds)) + "！";
+    else if (t > 0.85) comm = "残りわずか！先頭は " + lead.no + "番 " + lead.name + "、勝負はここから！";
+    else if (t > 0.6) comm = "第4コーナーを回った！先頭は " + lead.no + "番 " + lead.name + "！";
+    else if (t > 0.35) comm = "中盤、先頭は " + lead.no + "番 " + lead.name + "。各馬虎視眈々！";
+    else if (t > 0.05) comm = "各馬いいスタート！先行争いが激しい！";
+    if (comm && comm !== lastComm) { lastComm = comm; var c = $("commentary"); if (c) c.textContent = comm; }
+    if (t < 1) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+function renderResult(app){
+  var g = game(); var r = g.result || {};
+  var ps = playersArr();
+  function nm(id){ var t = ps.filter(function(p){ return p.id === id; })[0]; return t ? t.name : "?"; }
+  var iWin = r.winners && r.winners.indexOf(myId) >= 0;
+  var myAmt = (r.amounts || {})[myId] || 0;
+  var voteRows = ps.map(function(p){
+    var v1 = (g.votes || {})[p.id], v2 = (g.runoffVotes || {})[p.id];
+    function lab(v){ if (v == null) return "―"; if (v === "none") return "馬狼はいない"; return nm(v); }
+    return '<li><span>' + esc(p.name) + '</span><span class="small">投票：' + lab(v1) + (v2 != null ? ' ／ 決選：' + lab(v2) : '') + '</span></li>';
+  }).join("");
+  var ticketRows = ps.map(function(p){
+    var ts = ((g.tickets || {})[p.id] || []).map(function(h){ var horse = g.horses[h]; return h === g.winner ? "🎯" + horse.no + "番 " + horse.name : horse.no + "番 " + horse.name; }).join("、");
+    var pk = (g.peeks || {})[p.id];
+    var pkTxt = pk ? " ／ 覗き：" + nm(pk) + "さんの" + ((g.peekResults || {})[p.id] != null ? g.horses[g.peekResults[p.id]].no + "番" : "―") : "";
+    return '<li><span>' + esc(p.name) + (r.wolfId === p.id ? ' 🐴💢馬狼' : '') + '</span><span class="small">' + esc(ts) + esc(pkTxt) + '</span></li>';
+  }).join("");
+  var moneyRows = ps.map(function(p){
+    var amt = (r.amounts || {})[p.id] || 0;
+    var win = r.winners && r.winners.indexOf(p.id) >= 0;
+    return '<li><span>' + esc(p.name) + '</span><span class="' + (win ? "money" : "lose") + '">' + (win ? "＋" + yen(amt) : "負け（0円）") + '</span></li>';
+  }).join("");
+  app.innerHTML =
+    '<div class="phase-name">結果</div>' +
+    '<div class="card"><div class="result-big">' + (iWin ? "🎉 あなたの勝ち！" : "😿 あなたの負け…") + '</div>' +
+    '<p class="center">' + esc(r.reason || "") + '</p>' +
+    '<p class="center">勝ち馬：<b>' + g.horses[g.winner].no + '番 ' + esc(g.horses[g.winner].name) + '</b>（' + Number(g.horses[g.winner].odds).toFixed(1) + '倍）／ 配当総額 <span class="money">' + yen(r.payout || 0) + '</span>' + (myAmt ? ' ／ あなたは <span class="money">' + yen(myAmt) + '</span> 獲得' : '') + '</p></div>' +
+    '<div class="card"><h2>🐴 馬狼の正体</h2><p class="center" style="font-size:17px;">' + (r.wolfId ? '馬狼は <b>' + esc(nm(r.wolfId)) + '</b> さんでした！' : '今回は馬狼はいませんでした（場の馬券が当たり＝平和回）') + '</p></div>' +
+    paperHtml(true) +
+    '<div class="card"><h2>🎫 全員の馬券・覗き記録</h2><ul class="plist">' + ticketRows + '</ul></div>' +
+    '<div class="card"><h2>🗳️ 投票の内訳</h2><ul class="plist">' + voteRows + '</ul></div>' +
+    '<div class="card"><h2>💰 配当の内訳</h2><ul class="plist">' + moneyRows + '</ul><p class="small">配当＝10万円×オッズ。山分けは割り切れない分を切り捨てています。</p></div>' +
+    '<div class="card">' + (isHost() ? '<button onclick="backToLobby()">🔁 次のレースへ（第' + ((room.raceNo||0)+1) + 'レース）</button>' : '<p class="small center">ホストが次のレースを始めるのを待っています…</p>') + '<button class="sub-btn" onclick="leaveRoom()">退室する</button></div>';
+  startTick(null);
+}
+function backToLobby(){ setPhase("lobby", { game: null }); }
+
+/* ---------------- タイマー（警告のみ） ---------------- */
+function startTick(minutes){
+  if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+  if (minutes == null || !room || !room.phaseStartedAt) return;
+  var deadline = room.phaseStartedAt + minutes * 60000;
+  tickTimer = setInterval(function(){
+    var elx = document.querySelector("[data-timer]");
+    if (!elx) return;
+    var left = deadline - Date.now();
+    elx.textContent = (left < 0 ? "時間切れ " : "") + mmss(Math.abs(left));
+    elx.classList.toggle("over", left < 0);
+  }, 250);
+}
+
+/* ---------------- 初期化（再接続） ---------------- */
+if (CONFIG_OK && roomCode) attachRoom(); else render();
+</script>
+</body>
+</html>
