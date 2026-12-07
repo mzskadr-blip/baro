@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>馬狼 レースサンプル（調整版）</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:'Hiragino Kaku Gothic ProN',sans-serif; background:#fdf6e3; color:#2b2b2b; padding:10px; }
+  h1 { font-size:17px; margin:4px 0 8px; }
+  .wrap { display:flex; gap:6px; max-width:1000px; margin:0 auto; }
+  #names { width:96px; flex:none; padding-top:6px; }
+  .nm { height:48px; display:flex; align-items:center; font-size:11.5px; font-weight:700; line-height:1.25; }
+  #trk { position:relative; flex:1; background:linear-gradient(180deg,#8fd35f,#63b344); border-radius:10px; padding:6px 4px; overflow:hidden; }
+  #goal { position:absolute; top:0; bottom:0; right:12px; width:5px; background:repeating-linear-gradient(180deg,#fff 0 9px,#e33 9px 18px); opacity:.92; }
+  .lane { position:relative; height:48px; border-bottom:1px dashed rgba(255,255,255,.55); }
+  .hr { position:absolute; left:4px; top:-5px; }
+  #comm { margin:10px auto 0; max-width:1000px; font-size:14px; font-weight:700; min-height:22px; }
+  #board { display:none; margin:12px auto 0; max-width:560px; background:linear-gradient(180deg,#3a3f44,#22262a); border-radius:12px; padding:10px; box-shadow:0 6px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.25); }
+  #board .led { background:#050505; border-radius:6px; padding:14px 16px 10px; position:relative; overflow:hidden; box-shadow:inset 0 0 24px rgba(0,0,0,.9); }
+  #board .led::after { content:''; position:absolute; inset:0; background-image:radial-gradient(rgba(0,0,0,.55) 1px, transparent 1.4px); background-size:4px 4px; pointer-events:none; }
+  #board h2 { margin:0 0 10px; font-size:17px; text-align:center; letter-spacing:.35em; color:#ff3b30; font-family:'Courier New',monospace; font-weight:900; text-shadow:0 0 6px rgba(255,59,48,.9),0 0 16px rgba(255,59,48,.5); animation:flick 3.2s infinite; }
+  @keyframes flick { 0%,100%{opacity:1} 92%{opacity:1} 93%{opacity:.55} 94%{opacity:1} 96%{opacity:.7} 97%{opacity:1} }
+  #board table { width:100%; border-collapse:collapse; font-size:16px; font-family:'Courier New',monospace; }
+  #board td { padding:6px; border-bottom:1px solid rgba(255,176,0,.18); color:#ffb000; font-weight:900; text-shadow:0 0 6px rgba(255,176,0,.85),0 0 14px rgba(255,176,0,.4); }
+  #board .rk { color:#ff3b30; width:54px; text-shadow:0 0 6px rgba(255,59,48,.9),0 0 14px rgba(255,59,48,.45); }
+  #board .no { width:48px; text-align:center; color:#fff; text-shadow:0 0 6px rgba(255,255,255,.9),0 0 14px rgba(255,255,255,.4); }
+  #board .df { text-align:right; font-size:13px; color:#ffb000; }
+  #btn { display:block; margin:12px auto 0; padding:10px 26px; font-size:15px; font-weight:700; border-radius:8px; border:none; background:#b3541e; color:#fff; cursor:pointer; }
+  .note { max-width:1000px; margin:10px auto 0; font-size:12px; color:#666; text-align:center; }
+</style>
+</head>
+<body>
+<h1>🏇 第1レース 馬狼カップ（調整版サンプル・約50秒）</h1>
+<div class="wrap">
+  <div id="names"></div>
+  <div id="trk"><div id="goal"></div><div id="lanes"></div></div>
+</div>
+<div id="comm">スタート直後は団子状態で、徐々に隊列が伸びます。実況には馬番入り！</div>
+<div id="board"><div class="led"><h2>着 順 掲 示 板</h2><table id="btbl"></table></div></div>
+<button id="btn">▶ スタート</button>
+<p class="note">横画面で見るとトラックが長く見えます（iPhoneは回転ロック解除で）</p>
+<script>
+var data=[
+ {n:'モチモチダッシュ',coat:'#fafafa',mane:'#e6ddc8',silk:'#2266cc',s:'先行',rank:3,diff:'1/2'},
+ {n:'ハラペコキング',coat:'#9c5a2a',mane:'#4c2c12',silk:'#f2b705',s:'逃げ',rank:4,diff:'クビ'},
+ {n:'サクラサクサク',coat:'#b26a33',mane:'#7c4520',silk:'#ff7eb6',s:'差し',rank:2,diff:'ハナ'},
+ {n:'ヨルノツキアカリ',coat:'#33363d',mane:'#141519',silk:'#9b59b6',s:'追込',rank:1,diff:''},
+ {n:'キンタロウアシ',coat:'#c07a35',mane:'#f6d67c',silk:'#e33',s:'先行',rank:6,diff:'2'},
+ {n:'ドンデンガエシ',coat:'#b9bec4',mane:'#878e96',silk:'#2aa198',s:'追込',rank:5,diff:'3/4'}
+];
+var cols=['#e33','#333','#2266cc','#f2b705','#2aa198','#e67e22'];
+function svg(h,i){
+ return '<svg width="108" height="62" viewBox="0 0 110 62">'
+ +'<path d="M27 28 q-14 0 -13 15 q9 3 14 -6 q2 -6 -1 -9Z" fill="'+h.mane+'"/>'
+ +'<rect x="30" y="42" width="6" height="13" rx="3" fill="'+h.coat+'"/><rect x="30" y="52" width="6" height="4" rx="2" fill="#4a3728"/>'
+ +'<rect x="42" y="43" width="6" height="12" rx="3" fill="'+h.coat+'"/><rect x="42" y="52" width="6" height="4" rx="2" fill="#4a3728"/>'
+ +'<rect x="60" y="43" width="6" height="12" rx="3" fill="'+h.coat+'"/><rect x="60" y="52" width="6" height="4" rx="2" fill="#4a3728"/>'
+ +'<rect x="71" y="42" width="6" height="13" rx="3" fill="'+h.coat+'"/><rect x="71" y="52" width="6" height="4" rx="2" fill="#4a3728"/>'
+ +'<ellipse cx="53" cy="33" rx="27" ry="14" fill="'+h.coat+'"/>'
+ +'<ellipse cx="53" cy="39" rx="19" ry="7" fill="#ffffff" opacity="0.18"/>'
+ +'<path d="M68 28 q8 -12 18 -13 l3 12 q-9 6 -21 1Z" fill="'+h.coat+'"/>'
+ +'<circle cx="70" cy="14" r="4.6" fill="'+h.mane+'"/><circle cx="67" cy="20" r="4.8" fill="'+h.mane+'"/><circle cx="66" cy="27" r="4.4" fill="'+h.mane+'"/>'
+ +'<path d="M79 5 l2.5 -5.5 4.5 4.5 q-3 3 -7 1Z" fill="'+h.coat+'"/>'
+ +'<ellipse cx="90" cy="14" rx="13" ry="8" fill="'+h.coat+'" transform="rotate(18 90 14)"/>'
+ +'<ellipse cx="99" cy="19" rx="6" ry="4.6" fill="#ffffff" opacity="0.35"/>'
+ +'<circle cx="101" cy="20" r="1.1" fill="#5a4632"/>'
+ +'<circle cx="86" cy="11" r="2.7" fill="#26221f"/><circle cx="87" cy="10" r="1" fill="#fff"/>'
+ +'<ellipse cx="91" cy="17.5" rx="3.2" ry="1.9" fill="#ff9db0" opacity="0.85"/>'
+ +'<circle cx="81" cy="5" r="3.6" fill="'+h.mane+'"/>'
+ +'<rect x="40" y="19" width="23" height="16" rx="5" fill="'+cols[i]+'"/>'
+ +'<text x="51.5" y="31" font-size="11" font-weight="bold" fill="#fff" text-anchor="middle">'+(i+1)+'</text>'
+ +'<path d="M45 19 q1 -9 8 -10 l7 2 q3 5 1 9 q-8 3 -16 -1Z" fill="'+h.silk+'"/>'
+ +'<path d="M58 11 q12 1 22 4" stroke="#6b5540" stroke-width="1.6" fill="none"/>'
+ +'<circle cx="52" cy="5" r="5.2" fill="#ffd9b3"/>'
+ +'<path d="M46.5 5 a5.2 5.2 0 0 1 11 0 l2.5 1.5 -15.5 0 Z" fill="'+h.silk+'"/>'
+ +'<circle cx="53.5" cy="5.5" r="0.9" fill="#26221f"/><path d="M51 8.5 q2 1.6 4 0" stroke="#26221f" stroke-width="0.9" fill="none"/>'
+ +'</svg>';
+}
+var names=document.getElementById('names'),lanes=document.getElementById('lanes'),nh='',lh='';
+data.forEach(function(h,i){
+ nh+='<div class="nm">'+(i+1)+'番<br>'+h.n+'</div>';
+ lh+='<div class="lane"><span class="hr">'+svg(h,i)+'</span></div>';
+});
+names.innerHTML=nh; lanes.innerHTML=lh;
+var els=Array.prototype.slice.call(document.querySelectorAll('.hr'));
+var btn=document.getElementById('btn'),comm=document.getElementById('comm'),board=document.getElementById('board');
+var running=false;
+function base(s,t){ if(s==='逃げ')return 0.55+0.45*t; if(s==='先行')return 0.35+0.65*t; if(s==='差し')return 0.12+0.88*Math.pow(t,1.6); return 0.05+0.95*Math.pow(t,2.1); }
+function spread(t){ if(t<0.3)return 0.10+(t/0.3)*0.35; return 0.45+((t-0.3)/0.7)*0.55; }
+function finalPos(rank){ return 1-(rank-1)*0.014; }
+btn.addEventListener('click',function(){
+ if(running)return; running=true; board.style.display='none'; btn.textContent='レース中…（約50秒）';
+ var W=document.getElementById('trk').clientWidth-132; if(W<140)W=140;
+ var start=Date.now(),dur=50000,prev=[0,0,0,0,0,0],at82=[0,0,0,0,0,0],cap=false;
+ comm.textContent='ゲートが開いた！全馬一斉にスタート、まずは団子状態！';
+ function frame(){
+   var t=(Date.now()-start)/dur; if(t>1)t=1;
+   var k=spread(t);
+   data.forEach(function(h,i){
+     var target;
+     if(t>=0.82){
+       if(!cap){ at82[i]=prev[i]; }
+       var u=(t-0.82)/0.18; target=at82[i]+(finalPos(h.rank)-at82[i])*u;
+     } else {
+       var indiv=base(h.s,t); target=t*(1-k)+indiv*k;
+       if(h.rank===1)target*=0.94; else target*=0.965;
+     }
+     var p=Math.max(prev[i],target); prev[i]=p;
+     els[i].style.left=(4+p*W)+'px';
+     els[i].style.transform='translateY('+(Math.sin(Date.now()/85+i)*1.8)+'px)';
+   });
+   if(t>=0.82)cap=true;
+   if(t>0.15&&t<=0.4)comm.textContent='隊列が少しずつ伸びてきた。2番ハラペコキングが先頭をうかがう';
+   else if(t>0.4&&t<=0.65)comm.textContent='中盤戦、1番モチモチダッシュが2番手でぴったり追走';
+   else if(t>0.65&&t<=0.82)comm.textContent='最後の直線へ！3番サクラサクサクが脚を伸ばしてきた！';
+   else if(t>0.82&&t<1)comm.textContent='外から4番ヨルノツキアカリが駆けてきた！！4番が伸びる、伸びる！';
+   if(t<1)requestAnimationFrame(frame);
+   else{
+     comm.textContent='ゴール！！ 1着は4番ヨルノツキアカリ！';
+     var sorted=data.map(function(h,i){return {h:h,no:i+1};}).sort(function(a,b){return a.h.rank-b.h.rank;});
+     var rows='';
+     sorted.forEach(function(o){
+       rows+='<tr><td class="rk">'+o.h.rank+'着</td><td class="no">'+o.no+'番</td><td>'+o.h.n+'</td><td class="df">'+(o.h.diff? '（'+o.h.diff+'）':'')+'</td></tr>';
+     });
+     document.getElementById('btbl').innerHTML=rows;
+     board.style.display='block';
+     btn.textContent='▶ もう一度'; running=false;
+   }
+ }
+ requestAnimationFrame(frame);
+});
+</script>
+</body>
+</html>
