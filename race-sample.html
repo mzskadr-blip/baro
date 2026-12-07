@@ -31,7 +31,7 @@
 </style>
 </head>
 <body>
-<h1>🏇 第1レース 馬狼カップ（調整版サンプル・約50秒）</h1>
+<h1>🏇 第1レース 馬狼カップ（調整版サンプル・約40秒）</h1>
 <div class="wrap">
   <div id="names"></div>
   <div id="trk"><div id="goal"></div><div id="lanes"></div></div>
@@ -87,13 +87,16 @@ var els=Array.prototype.slice.call(document.querySelectorAll('.hr'));
 var btn=document.getElementById('btn'),comm=document.getElementById('comm'),board=document.getElementById('board');
 var running=false;
 function base(s,t){ if(s==='逃げ')return 0.55+0.45*t; if(s==='先行')return 0.35+0.65*t; if(s==='差し')return 0.12+0.88*Math.pow(t,1.6); return 0.05+0.95*Math.pow(t,2.1); }
-function spread(t){ if(t<0.3)return 0.10+(t/0.3)*0.35; return 0.45+((t-0.3)/0.7)*0.55; }
+function spread(t){ if(t<0.2)return 0.12+(t/0.2)*0.38; return 0.50+((t-0.2)/0.8)*0.50; }
 function finalPos(rank){ return 1-(rank-1)*0.014; }
 btn.addEventListener('click',function(){
- if(running)return; running=true; board.style.display='none'; btn.textContent='レース中…（約50秒）';
+ if(running)return; running=true; board.style.display='none'; btn.textContent='レース中…（約40秒）';
  var W=document.getElementById('trk').clientWidth-132; if(W<140)W=140;
- var start=Date.now(),dur=50000,prev=[0,0,0,0,0,0],at82=[0,0,0,0,0,0],cap=false;
- comm.textContent='ゲートが開いた！全馬一斉にスタート、まずは団子状態！';
+ var start=Date.now(),dur=40000,prev=[0,0,0,0,0,0],at82=[0,0,0,0,0,0],cap=false;
+ var r=Math.random(),nLate=r<0.35?0:(r<0.80?1:2),late={},pool=[0,1,2,3,4,5];
+ for(var li=0;li<nLate;li++){ var ix=pool.splice(Math.floor(Math.random()*pool.length),1)[0]; late[ix]=0.8+Math.random()*1.1; }
+ var lateTxt=Object.keys(late).map(function(k){return (Number(k)+1)+'番'+data[k].n;}).join('と');
+ comm.textContent= lateTxt? 'ゲートが開いた！…あっと、'+lateTxt+'が出遅れ！' : 'ゲートが開いた！全馬きれいにスタート、まずは団子状態！';
  function frame(){
    var t=(Date.now()-start)/dur; if(t>1)t=1;
    var k=spread(t);
@@ -103,7 +106,9 @@ btn.addEventListener('click',function(){
        if(!cap){ at82[i]=prev[i]; }
        var u=(t-0.82)/0.18; target=at82[i]+(finalPos(h.rank)-at82[i])*u;
      } else {
-       var indiv=base(h.s,t); target=t*(1-k)+indiv*k;
+       var lt=t;
+       if(late[i]!==undefined){ var el=(Date.now()-start)/1000; lt=Math.max(0,(el-late[i]))/(dur/1000); }
+       var indiv=base(h.s,lt); target=lt*(1-k)+indiv*k;
        if(h.rank===1)target*=0.94; else target*=0.965;
      }
      var p=Math.max(prev[i],target); prev[i]=p;
