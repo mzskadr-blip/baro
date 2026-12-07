@@ -6,24 +6,27 @@
 <title>馬狼 レースサンプル（調整版）</title>
 <style>
   * { box-sizing:border-box; }
-  body { margin:0; font-family:'Hiragino Kaku Gothic ProN',sans-serif; background:#fdf6e3; color:#2b2b2b; padding:10px; }
-  h1 { font-size:17px; margin:4px 0 8px; }
-  .wrap { display:flex; gap:6px; max-width:1000px; margin:0 auto; }
-  #names { width:96px; flex:none; padding-top:6px; }
-  .nm { height:48px; display:flex; align-items:center; font-size:11.5px; font-weight:700; line-height:1.25; }
-  #trk { position:relative; flex:1; background:linear-gradient(180deg,#8fd35f,#63b344); border-radius:10px; padding:6px 4px; overflow:hidden; }
+  body { margin:0; font-family:'Hiragino Kaku Gothic ProN',sans-serif; background:#fdf6e3; color:#2b2b2b; padding:6px 0; }
+  h1 { font-size:16px; margin:2px 8px 6px; }
+  .wrap { display:flex; gap:4px; width:100%; padding:0 4px; height:calc(100dvh - 158px); min-height:330px; }
+  #names { width:58px; flex:none; display:flex; flex-direction:column; padding:6px 0; }
+  .nm { flex:1; display:flex; align-items:center; font-size:10px; font-weight:700; line-height:1.25; word-break:break-all; }
+  #trk { position:relative; flex:1; min-width:0; background:linear-gradient(180deg,#8fd35f,#63b344); border-radius:10px; padding:6px 4px; overflow:hidden; }
   #goal { position:absolute; top:0; bottom:0; right:12px; width:5px; background:repeating-linear-gradient(180deg,#fff 0 9px,#e33 9px 18px); opacity:.92; }
-  .lane { position:relative; height:48px; border-bottom:1px dashed rgba(255,255,255,.55); }
-  .hr { position:absolute; left:4px; top:-5px; }
+  #lanes { display:flex; flex-direction:column; height:100%; }
+  .lane { position:relative; flex:1; border-bottom:1px dashed rgba(255,255,255,.55); }
+  .hr { position:absolute; left:4px; top:50%; margin-top:-31px; }
   #comm { margin:10px auto 0; max-width:1000px; font-size:14px; font-weight:700; min-height:22px; }
   #board { display:none; margin:12px auto 0; max-width:560px; background:linear-gradient(180deg,#3a3f44,#22262a); border-radius:12px; padding:10px; box-shadow:0 6px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.25); }
   #board .led { background:#050505; border-radius:6px; padding:14px 16px 10px; position:relative; overflow:hidden; box-shadow:inset 0 0 24px rgba(0,0,0,.9); }
   #board .led::after { content:''; position:absolute; inset:0; background-image:radial-gradient(rgba(0,0,0,.55) 1px, transparent 1.4px); background-size:4px 4px; pointer-events:none; }
-  #board h2 { margin:0 0 10px; font-size:17px; text-align:center; letter-spacing:.35em; color:#ff3b30; font-family:'Courier New',monospace; font-weight:900; text-shadow:0 0 6px rgba(255,59,48,.9),0 0 16px rgba(255,59,48,.5); animation:flick 3.2s infinite; }
-  @keyframes flick { 0%,100%{opacity:1} 92%{opacity:1} 93%{opacity:.55} 94%{opacity:1} 96%{opacity:.7} 97%{opacity:1} }
+  #board .bhead { display:flex; align-items:center; gap:12px; padding:2px 4px 10px; }
+  #board .rbox { background:#111; color:#fff; border:2px solid #e5e5e5; border-radius:4px; padding:2px 12px; font-size:17px; font-weight:900; }
+  #board .kt { color:#fff; font-size:17px; font-weight:900; letter-spacing:.35em; }
+  #board .tri { color:#ff3b30; font-size:19px; font-weight:900; margin-left:-6px; }
   #board table { width:100%; border-collapse:collapse; font-size:16px; font-family:'Courier New',monospace; }
   #board td { padding:6px; border-bottom:1px solid rgba(255,176,0,.18); color:#ffb000; font-weight:900; text-shadow:0 0 6px rgba(255,176,0,.85),0 0 14px rgba(255,176,0,.4); }
-  #board .rk { color:#ff3b30; width:54px; text-shadow:0 0 6px rgba(255,59,48,.9),0 0 14px rgba(255,59,48,.45); }
+  #board .rk { color:#fff; width:54px; font-family:'Hiragino Kaku Gothic ProN',sans-serif; text-shadow:none; }
   #board .no { width:48px; text-align:center; color:#fff; text-shadow:0 0 6px rgba(255,255,255,.9),0 0 14px rgba(255,255,255,.4); }
   #board .df { text-align:right; font-size:13px; color:#ffb000; }
   #btn { display:block; margin:12px auto 0; padding:10px 26px; font-size:15px; font-weight:700; border-radius:8px; border:none; background:#b3541e; color:#fff; cursor:pointer; }
@@ -37,7 +40,7 @@
   <div id="trk"><div id="goal"></div><div id="lanes"></div></div>
 </div>
 <div id="comm">スタート直後は団子状態で、徐々に隊列が伸びます。実況には馬番入り！</div>
-<div id="board"><div class="led"><h2>着 順 掲 示 板</h2><table id="btbl"></table></div></div>
+<div id="board"><div class="bhead"><span class="rbox">1 R</span><span class="kt">確 定</span><span class="tri">◀</span></div><div class="led"><table id="btbl"></table></div></div>
 <button id="btn">▶ スタート</button>
 <p class="note">横画面で見るとトラックが長く見えます（iPhoneは回転ロック解除で）</p>
 <script>
