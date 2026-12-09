@@ -50,11 +50,28 @@
   .legend { font-size:11px; background:#fff8e1; border:1px solid #999; padding:7px 9px; margin-top:8px; line-height:1.7; }
   .honshi { font-size:11.5px; border-top:1px solid #333; margin-top:8px; padding-top:5px; }
   /* レース */
-  .lane { position:relative; height:46px; border-bottom:1px dashed #bbb; background:linear-gradient(90deg,#e8f5e9,#fff); }
-  .lane .goal { position:absolute; right:6%; top:0; bottom:0; border-left:3px solid #c62828; }
-  .horse-run { position:absolute; top:2px; width:62px; line-height:0; transition:none; white-space:nowrap; will-change:left,transform; }
+  .race-wrap { display:flex; gap:4px; }
+  .race-names { width:58px; flex:none; display:flex; flex-direction:column; padding:6px 0; }
+  .rname { flex:1; display:flex; align-items:center; font-size:10px; font-weight:700; line-height:1.25; word-break:break-all; color:#333; }
+  .race-track { flex:1; min-width:0; display:flex; flex-direction:column; background:linear-gradient(180deg,#8fd35f,#63b344); border-radius:10px; padding:6px 4px; height:min(64dvh,540px); min-height:330px; }
+  .lane { position:relative; flex:1; border-bottom:1px dashed rgba(255,255,255,.55); }
+  .lane .goal { position:absolute; right:10px; top:0; bottom:0; width:5px; background:repeating-linear-gradient(180deg,#fff 0 9px,#e33 9px 18px); opacity:.92; }
+  .horse-run { position:absolute; top:50%; margin-top:-23px; width:76px; line-height:0; transition:none; white-space:nowrap; will-change:left,transform; }
   .horse-run svg { width:100%; height:auto; display:block; }
-  .lane .lname { position:absolute; left:4px; top:12px; font-size:10.5px; color:#555; width:86px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .landscape-hint { display:none; }
+  @media (orientation: portrait) { .landscape-hint { display:block; text-align:center; font-size:12px; color:#777; margin:6px 0 0; } }
+  .kboard { margin:12px auto 0; max-width:560px; background:linear-gradient(180deg,#3a3f44,#22262a); border-radius:12px; padding:10px; box-shadow:0 6px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.25); }
+  .kb-head { display:flex; align-items:center; gap:12px; padding:2px 4px 10px; }
+  .kb-rbox { background:#111; color:#fff; border:2px solid #e5e5e5; border-radius:4px; padding:2px 12px; font-size:17px; font-weight:900; }
+  .kb-kt { color:#fff; font-size:17px; font-weight:900; letter-spacing:.35em; }
+  .kb-tri { color:#ff3b30; font-size:19px; font-weight:900; margin-left:-6px; }
+  .kb-led { background:#050505; border-radius:6px; padding:10px 14px 6px; position:relative; overflow:hidden; box-shadow:inset 0 0 24px rgba(0,0,0,.9); }
+  .kb-led::after { content:''; position:absolute; inset:0; background-image:radial-gradient(rgba(0,0,0,.55) 1px, transparent 1.4px); background-size:4px 4px; pointer-events:none; }
+  .kb-led table { width:100%; border-collapse:collapse; font-size:16px; font-family:'Courier New',monospace; }
+  .kb-led td { padding:6px; border-bottom:1px solid rgba(255,176,0,.18); color:#ffb000; font-weight:900; text-shadow:0 0 6px rgba(255,176,0,.85),0 0 14px rgba(255,176,0,.4); }
+  .kb-led .kb-rk { color:#fff; width:54px; font-family:'Hiragino Kaku Gothic ProN',sans-serif; text-shadow:none; position:relative; z-index:2; background:#050505; letter-spacing:.05em; }
+  .kb-led .kb-no { width:52px; text-align:center; color:#fff; text-shadow:0 0 6px rgba(255,255,255,.9),0 0 14px rgba(255,255,255,.4); }
+  .kb-led .kb-df { text-align:right; font-size:13px; }
   .commentary { background:#222; color:#ffe082; border-radius:8px; padding:12px; font-size:15px; min-height:52px; margin-bottom:10px; }
   .ticket { background:#fff8e1; border:2px dashed #b8860b; border-radius:8px; padding:10px 12px; margin-bottom:8px; font-size:15px; }
   .ticket b { font-size:17px; }
@@ -91,7 +108,7 @@ const FIREBASE_CONFIG = {
 
 /* ---------------- 定数・プール ---------------- */
 const BET = 100000; // 馬券1枚10万円
-const RACE_MS = 25000; // レース演出 約25秒
+const RACE_MS = 40000; // レース演出 約40秒
 const ODDS_TABLE = {
   6: [2.8, 4.2, 5.9, 9.1, 14.3, 20.0],
   8: [3.1, 4.5, 6.7, 9.1, 12.5, 18.2, 25.0, 40.0]
@@ -282,8 +299,26 @@ function startGame(){
     hopes: {}, tickets: {}, fieldHorse: null,
     peeks: {}, peekResults: {}, votes: {}, runoffVotes: {},
     runoffCandidates: null, result: null,
-    raceSeed: Math.floor(Math.random()*1000000000), raceStartAt: 0
+    raceSeed: Math.floor(Math.random()*1000000000), raceStartAt: 0,
+    lateStart: {}, rankOrder: null, diffs: null
   };
+  // 出遅れ：約65%で1〜2頭が0.8〜1.9秒出遅れる（全クライアント同期のためホストが決めて保存）
+  var lr = Math.random(); var nLate = lr < 0.35 ? 0 : (lr < 0.80 ? 1 : 2);
+  var lpool = g.horses.map(function(_, i){ return i; });
+  for (var li = 0; li < nLate; li++) {
+    var lix = lpool.splice(Math.floor(Math.random() * lpool.length), 1)[0];
+    g.lateStart[lix] = Math.round((0.8 + Math.random() * 1.1) * 10) / 10;
+  }
+  // 着順：racePos（シード乱数）を t=1 で評価して確定させ、着差も付ける
+  var finals = g.horses.map(function(_, i){
+    var r = seededRand(g.raceSeed + i * 7919); var vals = [];
+    for (var k = 0; k < 8; k++) vals.push(r());
+    var vi = 0; var rnd = function(){ return vals[vi++ % vals.length]; };
+    return racePos(g, i, 1, rnd);
+  });
+  var order = g.horses.map(function(_, i){ return i; }).sort(function(a, b){ return (finals[b] - finals[a]) || (a - b); });
+  g.rankOrder = order;
+  g.diffs = order.map(function(hIdx, r){ return r === 0 ? "" : diffLabel(Math.max(0, finals[order[r - 1]] - finals[hIdx])); });
   db.ref(roomPath()).update({ phase: "card", raceNo: raceNo, game: g, phaseStartedAt: Date.now() });
 }
 function setPhase(p, extra){
@@ -708,60 +743,48 @@ function horseSvg(h, idx){
   var silk = SILKS[h.silkIdx != null ? h.silkIdx : (idx + raceOff * 3) % SILKS.length];
   var cloth = NUM_CLOTH[(h.no - 1) % NUM_CLOTH.length];
   var clipId = "silk" + idx;
-  // 勝負服の柄（胴部分にクリップして重ねる）
+  // 勝負服の柄（騎手の胴にクリップ）
   var pat = "";
-  var bx = 50, by = 2, bw = 42, bh = 24; // 胴のおおよその範囲
-  if (silk.pat === "stripe") {
-    pat = '<rect x="'+bx+'" y="'+(by+5)+'" width="'+bw+'" height="4.5" fill="'+silk.c2+'"/><rect x="'+bx+'" y="'+(by+14)+'" width="'+bw+'" height="4.5" fill="'+silk.c2+'"/>';
-  } else if (silk.pat === "check") {
-    for (var cy = 0; cy < 3; cy++) for (var cx = 0; cx < 5; cx++)
-      if ((cx + cy) % 2 === 0) pat += '<rect x="'+(bx+cx*8.4)+'" y="'+(by+cy*8)+'" width="8.4" height="8" fill="'+silk.c2+'" opacity="0.9"/>';
-  } else if (silk.pat === "diamond") {
-    for (var dx = 0; dx < 3; dx++) for (var dy = 0; dy < 2; dy++)
-      pat += '<polygon points="'+(bx+8+dx*14)+','+(by+3+dy*11)+' '+(bx+13+dx*14)+','+(by+8+dy*11)+' '+(bx+8+dx*14)+','+(by+13+dy*11)+' '+(bx+3+dx*14)+','+(by+8+dy*11)+'" fill="'+silk.c2+'"/>';
-  } else if (silk.pat === "star") {
-    pat = '<polygon points="66,6 68.2,11.5 74,11.8 69.5,15.4 71,21 66,17.8 61,21 62.5,15.4 58,11.8 63.8,11.5" fill="'+silk.c2+'"/>';
-  } else if (silk.pat === "sash") {
-    pat = '<polygon points="'+(bx+2)+','+(by+bh)+' '+(bx+22)+','+by+' '+(bx+32)+','+by+' '+(bx+12)+','+(by+bh)+'" fill="'+silk.c2+'"/>';
-  } else if (silk.pat === "dots") {
-    [[58,8],[70,14],[80,7],[63,19],[76,21],[86,15]].forEach(function(d){ pat += '<circle cx="'+d[0]+'" cy="'+d[1]+'" r="2.6" fill="'+silk.c2+'"/>'; });
-  } else if (silk.pat === "halves") {
-    pat = '<rect x="'+(bx+bw/2)+'" y="'+by+'" width="'+(bw/2)+'" height="'+bh+'" fill="'+silk.c2+'"/>';
-  }
-  return '<svg viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + esc(h.name) + '">' +
-    '<defs><clipPath id="' + clipId + '"><path d="M56 22 Q57 8 70 4 L84 6 Q89 8 86 15 L74 24 L60 26 Z"/></clipPath></defs>' +
-    // 尾（左側）
-    '<path d="M20 30 Q4 26 3 40 Q10 44 18 42 Q14 36 20 30 Z" fill="' + coat.mane + '"/>' +
-    // 奥側の脚（少し濃い色）
-    '<path d="M30 44 L10 58 L13 62 L34 50 Z" fill="' + coat.leg + '"/>' +
-    '<path d="M84 42 L104 54 L106 49 L88 38 Z" fill="' + coat.leg + '"/>' +
-    // 胴体
-    '<path d="M20 30 Q20 18 36 16 L76 14 Q94 14 97 26 Q99 38 86 43 L38 46 Q22 45 20 30 Z" fill="' + coat.body + '"/>' +
-    // 首と頭（右向き）
-    '<path d="M82 18 Q92 4 106 1 L115 3 Q118 7 112 12 L100 18 Q103 28 94 33 L84 30 Q80 24 82 18 Z" fill="' + coat.body + '"/>' +
-    '<polygon points="103,3 107,-3 110,3" fill="' + coat.body + '"/>' +
-    // たてがみ
-    '<path d="M84 16 Q92 4 103 0 L104 5 Q95 9 89 20 Q85 22 84 16 Z" fill="' + coat.mane + '"/>' +
-    '<circle cx="108" cy="8" r="1.6" fill="#222"/>' +
-    // 手前側の脚（ギャロップ：前脚は前方、後脚は後方へ）
-    '<path d="M26 45 L4 56 L6 61 L30 52 Z" fill="' + coat.body + '"/>' +
-    '<path d="M88 43 L114 50 L113 56 L86 49 Z" fill="' + coat.body + '"/>' +
-    // ゼッケン（鞍布・馬番カラー＋馬番）
-    '<path d="M50 17 L76 16 L79 35 L53 36 Z" fill="' + cloth.bg + '" stroke="#00000033" stroke-width="1"/>' +
-    '<text x="66" y="31" font-size="14" font-weight="900" text-anchor="middle" fill="' + cloth.fg + '" font-family="sans-serif">' + h.no + '</text>' +
-    // 騎手：脚（白い乗馬ズボン＋黒ブーツ）
-    '<path d="M62 24 L74 24 L72 38 L66 38 Z" fill="#f5f5f5"/>' +
-    '<path d="M66 36 L73 36 L73 44 L67 44 Z" fill="#212121"/>' +
-    // 騎手：胴（勝負服＋柄）
-    '<path d="M56 22 Q57 8 70 4 L84 6 Q89 8 86 15 L74 24 L60 26 Z" fill="' + silk.c1 + '"/>' +
+  if (silk.pat === "stripe") pat = '<rect x="44" y="12" width="18" height="3" fill="' + silk.c2 + '"/><rect x="44" y="17" width="18" height="3" fill="' + silk.c2 + '"/>';
+  else if (silk.pat === "check") { for (var cy2 = 0; cy2 < 2; cy2++) for (var cx2 = 0; cx2 < 3; cx2++) if ((cx2 + cy2) % 2 === 0) pat += '<rect x="' + (45 + cx2 * 6) + '" y="' + (9 + cy2 * 6) + '" width="6" height="6" fill="' + silk.c2 + '" opacity="0.9"/>'; }
+  else if (silk.pat === "diamond") pat = '<polygon points="53,10 57,14 53,18 49,14" fill="' + silk.c2 + '"/>';
+  else if (silk.pat === "star") pat = '<polygon points="53,9 54.3,12.7 58.2,12.8 55.1,15.1 56.2,18.9 53,16.7 49.8,18.9 50.9,15.1 47.8,12.8 51.7,12.7" fill="' + silk.c2 + '"/>';
+  else if (silk.pat === "sash") pat = '<polygon points="46,20 58,8 63,8 51,20" fill="' + silk.c2 + '"/>';
+  else if (silk.pat === "dots") pat = '<circle cx="49" cy="12" r="1.8" fill="' + silk.c2 + '"/><circle cx="56" cy="15" r="1.8" fill="' + silk.c2 + '"/><circle cx="51" cy="17" r="1.8" fill="' + silk.c2 + '"/>';
+  else if (silk.pat === "halves") pat = '<rect x="53" y="7" width="10" height="14" fill="' + silk.c2 + '"/>';
+  return '<svg viewBox="0 0 110 62" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + esc(h.name) + '">' +
+    '<defs><clipPath id="' + clipId + '"><path d="M45 19 q1 -9 8 -10 l7 2 q3 5 1 9 q-8 3 -16 -1 Z"/></clipPath></defs>' +
+    // しっぽ（ふわふわ）
+    '<path d="M27 28 q-14 0 -13 15 q9 3 14 -6 q2 -6 -1 -9 Z" fill="' + coat.mane + '"/>' +
+    // 脚（短め・丸み）＋蹄
+    '<rect x="30" y="42" width="6" height="13" rx="3" fill="' + coat.leg + '"/><rect x="30" y="52" width="6" height="4" rx="2" fill="#4a3728"/>' +
+    '<rect x="42" y="43" width="6" height="12" rx="3" fill="' + coat.body + '"/><rect x="42" y="52" width="6" height="4" rx="2" fill="#4a3728"/>' +
+    '<rect x="60" y="43" width="6" height="12" rx="3" fill="' + coat.body + '"/><rect x="60" y="52" width="6" height="4" rx="2" fill="#4a3728"/>' +
+    '<rect x="71" y="42" width="6" height="13" rx="3" fill="' + coat.leg + '"/><rect x="71" y="52" width="6" height="4" rx="2" fill="#4a3728"/>' +
+    // まるい胴体
+    '<ellipse cx="53" cy="33" rx="27" ry="14" fill="' + coat.body + '"/>' +
+    '<ellipse cx="53" cy="39" rx="19" ry="7" fill="#ffffff" opacity="0.18"/>' +
+    // 首と頭（右向き・大きめ）
+    '<path d="M68 28 q8 -12 18 -13 l3 12 q-9 6 -21 1 Z" fill="' + coat.body + '"/>' +
+    '<circle cx="70" cy="14" r="4.6" fill="' + coat.mane + '"/><circle cx="67" cy="20" r="4.8" fill="' + coat.mane + '"/><circle cx="66" cy="27" r="4.4" fill="' + coat.mane + '"/>' +
+    '<path d="M79 5 l2.5 -5.5 4.5 4.5 q-3 3 -7 1 Z" fill="' + coat.body + '"/>' +
+    '<ellipse cx="90" cy="14" rx="13" ry="8" fill="' + coat.body + '" transform="rotate(18 90 14)"/>' +
+    '<ellipse cx="99" cy="19" rx="6" ry="4.6" fill="#ffffff" opacity="0.35"/>' +
+    '<circle cx="101" cy="20" r="1.1" fill="#5a4632"/>' +
+    '<circle cx="86" cy="11" r="2.7" fill="#26221f"/><circle cx="87" cy="10" r="1" fill="#fff"/>' +
+    '<ellipse cx="91" cy="17.5" rx="3.2" ry="1.9" fill="#ff9db0" opacity="0.85"/>' +
+    '<circle cx="81" cy="5" r="3.6" fill="' + coat.mane + '"/>' +
+    // ゼッケン
+    '<rect x="40" y="19" width="23" height="16" rx="5" fill="' + cloth.bg + '"/>' +
+    '<text x="51.5" y="31" font-size="11" font-weight="bold" fill="' + cloth.fg + '" text-anchor="middle" font-family="sans-serif">' + h.no + '</text>' +
+    // 騎手（ちびキャラ）：胴＋柄
+    '<path d="M45 19 q1 -9 8 -10 l7 2 q3 5 1 9 q-8 3 -16 -1 Z" fill="' + silk.c1 + '"/>' +
     '<g clip-path="url(#' + clipId + ')">' + pat + '</g>' +
-    // 騎手：腕（袖は柄色）→ 手綱
-    '<path d="M80 12 L98 20 L96 24 L78 17 Z" fill="' + silk.c2 + '"/>' +
-    '<path d="M97 22 Q104 26 108 22" stroke="#5d4037" stroke-width="1.6" fill="none"/>' +
-    // 騎手：頭（肌＋帽子）
-    '<circle cx="88" cy="3" r="5.5" fill="#f2c79b"/>' +
-    '<path d="M82.5 3 a5.5 5.5 0 0 1 11 0 Z" fill="' + silk.cap + '"/>' +
-    '<rect x="82" y="2.4" width="12" height="2" rx="1" fill="' + silk.cap + '"/>' +
+    '<path d="M58 11 q12 1 22 4" stroke="#6b5540" stroke-width="1.6" fill="none"/>' +
+    // 騎手：頭（笑顔）＋帽子
+    '<circle cx="52" cy="5" r="5.2" fill="#ffd9b3"/>' +
+    '<path d="M46.5 5 a5.2 5.2 0 0 1 11 0 l2.5 1.5 -15.5 0 Z" fill="' + silk.cap + '"/>' +
+    '<circle cx="53.5" cy="5.5" r="0.9" fill="#26221f"/><path d="M51 8.5 q2 1.6 4 0" stroke="#26221f" stroke-width="0.9" fill="none"/>' +
     '</svg>';
 }
 /* 脚質ごとの進み方の形（どれも t に対して単調非減少：0→1） */
@@ -776,16 +799,49 @@ function racePos(g, idx, t, rnd){
   // 全馬 t=0 で 0 から同時スタート。位置は t の単調非減少関数（後退しない）
   var blend = 0.25 + rnd() * 0.20;                    // 脚質の形と等速の混ぜ具合
   var fin = (idx === g.winner) ? 1.0 : 0.84 + rnd() * 0.13; // 勝ち馬だけゴール(1.0)に届く
-  var p = fin * ((1 - blend) * raceShape(g.horses[idx].style, t) + blend * t);
+  var ind = fin * ((1 - blend) * raceShape(g.horses[idx].style, t) + blend * t);
+  // 序盤は全馬共通ペースに寄せて団子状態にし、徐々に脚質差（隊列）が伸びる
+  var k = t < 0.2 ? 0.25 + (t / 0.2) * 0.35 : 0.6 + ((t - 0.2) / 0.8) * 0.4;
+  var common = ((idx === g.winner) ? 1.0 : 0.905) * t;
+  var p = common * (1 - k) + ind * k;
   return Math.max(0, Math.min(1, p));
+}
+/* 着差の目安（前の馬とのゴール位置の差 → 競馬風の着差表記） */
+function diffLabel(gap){
+  if (gap <= 0.002) return "ハナ";
+  if (gap <= 0.006) return "クビ";
+  if (gap <= 0.015) return "1/2";
+  if (gap <= 0.025) return "3/4";
+  if (gap <= 0.04) return "1";
+  if (gap <= 0.055) return "1 1/2";
+  if (gap <= 0.075) return "2";
+  if (gap <= 0.10) return "2 1/2";
+  return "3";
+}
+function boardHtml(g){
+  if (!g.rankOrder) return "";
+  var rows = g.rankOrder.map(function(hIdx, r){
+    var h = g.horses[hIdx];
+    var df = g.diffs && g.diffs[r] ? "（" + g.diffs[r] + "）" : "";
+    return '<tr><td class="kb-rk">' + (r + 1) + '着</td><td class="kb-no">' + h.no + '番</td><td>' + esc(h.name) + '</td><td class="kb-df">' + df + '</td></tr>';
+  }).join("");
+  return '<div class="kboard"><div class="kb-head"><span class="kb-rbox">' + (room.raceNo || 1) + ' R</span><span class="kb-kt">確 定</span><span class="kb-tri">◀</span></div><div class="kb-led"><table>' + rows + '</table></div></div>';
 }
 function renderRace(app){
   var g = game();
-  var lanes = g.horses.map(function(h, i){
-    return '<div class="lane"><span class="lname">' + h.no + '. ' + esc(h.name) + '</span><div class="goal"></div><span class="horse-run" id="run' + i + '" style="left:12%;">' + horseSvg(h, i) + '</span></div>';
+  var late = g.lateStart || {};
+  var lateTxt = Object.keys(late).map(function(k){ return g.horses[k].no + "番 " + g.horses[k].name; }).join("と");
+  var names = g.horses.map(function(h){
+    return '<div class="rname">' + h.no + '番<br>' + esc(h.name) + '</div>';
   }).join("");
-  app.innerHTML = '<div class="phase-name">レース</div><div class="commentary" id="commentary">🏁 第' + (room.raceNo||1) + 'レース、スタート！</div>' +
-    '<div class="card" style="padding:8px;">' + lanes + '</div>' + myTicketsHtml() +
+  var lanes = g.horses.map(function(h, i){
+    return '<div class="lane"><div class="goal"></div><span class="horse-run" id="run' + i + '" style="left:1%;">' + horseSvg(h, i) + '</span></div>';
+  }).join("");
+  var startComm = lateTxt ? "🏁 スタート！…あっと、" + lateTxt + "が出遅れ！" : "🏁 第" + (room.raceNo||1) + "レース、スタート！";
+  app.innerHTML = '<div class="phase-name">レース</div><div class="commentary" id="commentary">' + esc(startComm) + '</div>' +
+    '<div class="race-wrap"><div class="race-names">' + names + '</div><div class="race-track">' + lanes + '</div></div>' +
+    '<div class="landscape-hint">📱 横画面にするとレースが長く見えるよ</div>' +
+    '<div id="raceBoard">' + ((Date.now() - (g.raceStartAt || 0) > RACE_MS) ? boardHtml(g) : "") + '</div>' + myTicketsHtml() +
     (isHost() ? '<button class="sub-btn" onclick="hostNext()">レースをスキップして覗きへ ▶</button>' : '<div class="small center">レース終了までお待ちください…</div>');
   startTick(null);
   if (raceAnimStarted === g.raceStartAt) return;
@@ -795,23 +851,35 @@ function renderRace(app){
   var pre = g.horses.map(function(_, i){ var r = seeds[i]; var arr = []; for (var k = 0; k < 8; k++) arr.push(r()); return arr; });
   var lastComm = "";
   var prevPos = g.horses.map(function(){ return 0; }); // 後退防止クランプ用：前フレーム位置
+  var at82 = null, boardShown = false;
   function frame(){
     if (!room || phase() !== "race") return;
     var g2 = game(); if (!g2) return;
+    var late2 = g2.lateStart || {};
     var el = Math.max(0, Date.now() - startAt);
     var t = Math.min(1, el / RACE_MS);
     var positions = g2.horses.map(function(_, i){
       var vals = pre[i].slice();
       var vi = 0; var rnd = function(){ return vals[vi++ % vals.length]; };
-      return racePos(g2, i, t, rnd);
+      var ti = Math.max(0, Math.min(1, (el - (late2[i] || 0) * 1000) / RACE_MS)); // 出遅れ分だけ時計を遅らせる
+      return racePos(g2, i, ti, rnd);
     });
+    if (t >= 0.82 && g2.rankOrder) {
+      if (!at82) at82 = positions.slice();
+      var u = Math.min(1, (t - 0.82) / 0.18);
+      positions = positions.map(function(_, i){
+        var rank = g2.rankOrder.indexOf(i) + 1;
+        var finT = 1 - (rank - 1) * 0.014;
+        return at82[i] + (finT - at82[i]) * u;
+      });
+    }
     positions.forEach(function(pos, i){
       // 絶対に後退させない：前フレームの位置を下回ったら前フレーム位置で止める
       if (pos < prevPos[i]) pos = prevPos[i];
       prevPos[i] = pos;
       var elx = document.getElementById("run" + i);
       if (elx) {
-        elx.style.left = (12 + pos * 80) + "%";
+        elx.style.left = (1 + pos * 84) + "%";
         // 横揺れは禁止。走りの上下動（バウンス）だけを transform で付ける
         var bounce = t >= 1 ? 0 : Math.abs(Math.sin(el / 95 + i * 1.7)) * 3;
         elx.style.transform = "translateY(" + bounce.toFixed(2) + "px)";
@@ -824,8 +892,10 @@ function renderRace(app){
     else if (t > 0.85) comm = "残りわずか！先頭は " + lead.no + "番 " + lead.name + "、勝負はここから！";
     else if (t > 0.6) comm = "第4コーナーを回った！先頭は " + lead.no + "番 " + lead.name + "！";
     else if (t > 0.35) comm = "中盤、先頭は " + lead.no + "番 " + lead.name + "。各馬虎視眈々！";
-    else if (t > 0.05) comm = "各馬いいスタート！先行争いが激しい！";
+    else if (t > 0.12) comm = "各馬いいスタート！先行争いが激しい！";
+    else if (lateTxt) comm = "🏁 スタート！…あっと、" + lateTxt + "が出遅れ！";
     if (comm && comm !== lastComm) { lastComm = comm; var c = $("commentary"); if (c) c.textContent = comm; }
+    if (t >= 1 && !boardShown) { boardShown = true; var b = $("raceBoard"); if (b) b.innerHTML = boardHtml(g2); }
     if (t < 1) requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
