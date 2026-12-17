@@ -59,6 +59,18 @@
   .horse-run { position:absolute; top:50%; margin-top:-23px; width:76px; line-height:0; transition:none; white-space:nowrap; will-change:left,transform; }
   .horse-run svg { width:100%; height:auto; display:block; }
   .landscape-hint { display:none; }
+  .cheer-btn { display:block; width:100%; margin:10px 0 4px; padding:14px; font-size:18px; font-weight:900; border:none; border-radius:12px; background:linear-gradient(180deg,#ff8a5c,#f06423); color:#fff; cursor:pointer; box-shadow:0 3px 0 #b34a17; }
+  .cheer-btn:active { transform:translateY(2px); box-shadow:0 1px 0 #b34a17; }
+  .cheer-feed { min-height:28px; text-align:center; margin:4px 0; }
+  .cheer-chip { display:inline-block; background:#fff3e0; border:1px solid #ffb27a; color:#a34d12; border-radius:999px; padding:2px 10px; margin:2px; font-size:12.5px; font-weight:700; }
+  .cheer-row { display:flex; align-items:center; gap:8px; margin:6px 0; }
+  .cheer-name { width:84px; flex:none; font-size:12.5px; font-weight:700; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .cheer-track { position:relative; flex:1; height:16px; background:linear-gradient(90deg,#e8f5e9,#c8e6c9); border-radius:8px; }
+  .cheer-dot { position:absolute; top:50%; width:9px; height:9px; margin:-4.5px 0 0 -4.5px; border-radius:50%; background:#f06423; border:1.5px solid #fff; }
+  .cheer-count { width:44px; flex:none; font-size:12px; color:#777; text-align:right; }
+  #replayOverlay { position:fixed; inset:0; z-index:50; background:rgba(20,24,20,.96); overflow-y:auto; padding:14px 10px 30px; }
+  #replayOverlay .phase-name { color:#ffe082; }
+  .replay-close { display:block; width:100%; max-width:420px; margin:14px auto 0; padding:12px; font-size:16px; font-weight:900; border:none; border-radius:12px; background:#37474f; color:#fff; cursor:pointer; }
   @media (orientation: portrait) { .landscape-hint { display:block; text-align:center; font-size:12px; color:#777; margin:6px 0 0; } }
   .kboard { margin:12px auto 0; max-width:560px; background:linear-gradient(180deg,#3a3f44,#22262a); border-radius:12px; padding:10px; box-shadow:0 6px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.25); }
   .kb-head { display:flex; align-items:center; gap:12px; padding:2px 4px 10px; }
@@ -85,7 +97,7 @@
 <body>
 <div class="wrap">
   <h1>🐴 馬狼オンライン</h1>
-  <div class="sub">人狼 × 競馬 ― 当たり馬券を持っているのは誰だ？（ボイチャ前提）</div>
+  <div class="sub">人狼 × 競馬 ― 当たり馬券を持っているのは誰だ？（ボイチャ前提） v3</div>
   <div id="configBanner" class="banner" style="display:none;">⚠️ Firebase未設定です。ファイル冒頭の <b>FIREBASE_CONFIG</b> に自分のFirebaseプロジェクトの値を入れてください（未設定のままではオンライン対戦できません）。</div>
   <div id="errBox" class="err"></div>
   <div id="app"></div>
@@ -300,7 +312,7 @@ function startGame(){
     peeks: {}, peekResults: {}, votes: {}, runoffVotes: {},
     runoffCandidates: null, result: null,
     raceSeed: Math.floor(Math.random()*1000000000), raceStartAt: 0,
-    lateStart: {}, rankOrder: null, diffs: null
+    lateStart: {}, rankOrder: null, diffs: null, cheers: {}, replayAt: 0
   };
   // 出遅れ：約65%で1〜2頭が0.8〜1.9秒出遅れる（全クライアント同期のためホストが決めて保存）
   var lr = Math.random(); var nLate = lr < 0.35 ? 0 : (lr < 0.80 ? 1 : 2);
@@ -558,13 +570,16 @@ function render(){
   if (p !== lastPhase) { lastPhase = p; selVote = null; if (p !== "hope") selHopes = []; raceAnimStarted = 0; }
   if (!room) { renderHome(app); startTick(null); return; }
   var g = game();
+  var ra = (g && g.replayAt) || 0;
+  if (lastReplayAt === null) lastReplayAt = ra;
+  else if (ra > lastReplayAt) { lastReplayAt = ra; showReplay(ra); }
   if (p === "lobby") renderLobby(app);
   else if (p === "card") { app.innerHTML = '<div class="phase-name">出走表 ＆ 予想タイム</div>' + paperHtml(false) + '<div class="card"><h2>🗣️ 予想タイム（' + phaseMinutes("predict") + '分）</h2>' + timerHtml(phaseMinutes("predict")) + '<p class="small">出走表を見ながらボイチャで予想を話し合おう。この時間はまだ投票しません。</p>' + hostNextBtn("希望投票へ進む ▶") + '</div>'; startTick(phaseMinutes("predict")); }
   else if (p === "hope") renderHope(app);
   else if (p === "tickets") { app.innerHTML = '<div class="phase-name">馬券配布</div><div class="card"><h2>🎫 馬券が配られました</h2>' + myTicketsHtml() + '<p class="small">馬券はあなただけが見えます。希望が通ったかどうかも秘密です。</p>' + hostNextBtn("レース開始 🏇") + '</div>'; startTick(null); }
   else if (p === "race") renderRace(app);
   else if (p === "peek") renderPeek(app);
-  else if (p === "discuss") { app.innerHTML = '<div class="phase-name">議論</div>' + myPeekHtml() + '<div class="card"><h2>🗣️ 議論タイム（' + phaseMinutes("discuss") + '分）</h2>' + timerHtml(phaseMinutes("discuss")) + '<p class="small">誰が当たり馬券（勝ち馬 ' + (g ? g.horses[g.winner].no + '番 ' + esc(g.horses[g.winner].name) : '') + '）を持っている＝馬狼か話し合おう。覗き結果を言うか嘘をつくかは自由です。</p>' + hostNextBtn("投票へ進む ▶") + '</div>' + '<div class="card"><h2>🎫 自分の馬券</h2>' + myTicketsHtml() + '</div>'; startTick(phaseMinutes("discuss")); }
+  else if (p === "discuss") { app.innerHTML = '<div class="phase-name">議論</div>' + myPeekHtml() + '<div class="card"><h2>🗣️ 議論タイム（' + phaseMinutes("discuss") + '分）</h2>' + timerHtml(phaseMinutes("discuss")) + '<p class="small">誰が当たり馬券（勝ち馬 ' + (g ? g.horses[g.winner].no + '番 ' + esc(g.horses[g.winner].name) : '') + '）を持っている＝馬狼か話し合おう。覗き結果を言うか嘘をつくかは自由です。</p>' + hostNextBtn("投票へ進む ▶") + hostReplayBtn() + '</div>' + (g ? cheerTimelineHtml(g) : '') + '<div class="card"><h2>🎫 自分の馬券</h2>' + myTicketsHtml() + '</div>'; startTick(phaseMinutes("discuss")); }
   else if (p === "vote" || p === "runoff") renderVote(app, p === "runoff");
   else if (p === "result") renderResult(app);
   else { app.innerHTML = ""; startTick(null); }
@@ -626,7 +641,7 @@ function renderPeek(app){
   app.innerHTML = '<div class="phase-name">覗きフェイズ</div><div class="card"><h2>🏆 勝ち馬は ' + g.horses[g.winner].no + '番 ' + esc(g.horses[g.winner].name) + '！</h2><p class="small">この馬の馬券を持っている人が馬狼です。</p></div>' +
     myTicketsHtml() +
     '<div class="card"><h2>🔍 誰の馬券を覗く？</h2>' + (done ? myPeekHtml() : btns) + '<p class="small">選んだ人の馬券を1枚だけランダムで見られます。結果はあなただけに表示されます。</p></div>' +
-    '<div class="card"><h2>覗き状況</h2>' + submittedList("peeks") + hostNextBtn("議論へ進む ▶（未選択はランダム）") + '</div>';
+    '<div class="card"><h2>覗き状況</h2>' + submittedList("peeks") + hostNextBtn("議論へ進む ▶（未選択はランダム）") + hostReplayBtn() + '</div>';
   startTick(null);
 }
 function renderVote(app, isRunoff){
@@ -818,6 +833,141 @@ function diffLabel(gap){
   if (gap <= 0.10) return "2 1/2";
   return "3";
 }
+/* ===== がんばれボタン（応援） ===== */
+var lastCheerAt = 0;
+function cheerEvents(g){
+  var ch = (g && g.cheers) || {};
+  return Object.keys(ch).map(function(k){ return ch[k]; }).filter(function(e){ return e && e.pid; })
+    .sort(function(a, b){ return (a.at || 0) - (b.at || 0); });
+}
+function playerName(id){
+  var ps = playersArr();
+  for (var i = 0; i < ps.length; i++) if (ps[i].id === id) return ps[i].name;
+  return "?";
+}
+function pressCheer(){
+  var g = game(); if (!g || !g.raceStartAt) return;
+  var now = Date.now();
+  if (now - lastCheerAt < 250) return;
+  lastCheerAt = now;
+  var el = now - g.raceStartAt;
+  if (el < 0 || el > RACE_MS) return;
+  db.ref(roomPath() + "/game/cheers").push({ pid: myId, at: el });
+}
+function cheerFeedHtml(g){
+  var evs = cheerEvents(g).slice(-6).reverse();
+  if (!evs.length) return '<span class="small">まだ応援なし。がんばれボタンで盛り上げよう！（どの馬かは秘密）</span>';
+  return evs.map(function(e){ return '<span class="cheer-chip">📣 ' + esc(playerName(e.pid)) + '</span>'; }).join("");
+}
+function cheerTimelineHtml(g){
+  var evs = cheerEvents(g);
+  var rows = playersArr().map(function(p){
+    var mine = evs.filter(function(e){ return e.pid === p.id; });
+    var dots = mine.map(function(e){
+      var pct = Math.max(0, Math.min(100, (e.at || 0) / RACE_MS * 100));
+      return '<span class="cheer-dot" style="left:' + pct.toFixed(1) + '%"></span>';
+    }).join("");
+    return '<div class="cheer-row"><span class="cheer-name">' + esc(p.name) + '</span><span class="cheer-track">' + dots + '</span><span class="cheer-count">📣' + mine.length + '回</span></div>';
+  }).join("");
+  return '<div class="card"><h2>📣 応援タイムライン</h2><p class="small">レースのどの辺で盛り上がったかの記録（左＝スタート、右＝ゴール）。どの馬を応援してたかは秘密だよ。</p>' + rows + '</div>';
+}
+/* ===== リプレイ（ホストが任意のタイミングで全員に再生） ===== */
+var lastReplayAt = null;
+var replayRunning = false;
+function hostReplay(){
+  if (!isHost()) return;
+  db.ref(roomPath()).update({ "game/replayAt": Date.now() });
+}
+function hostReplayBtn(){
+  return isHost() ? '<button class="sub-btn" onclick="hostReplay()">🔁 レースをリプレイ（全員に再生）</button>' : "";
+}
+function closeReplay(){
+  replayRunning = false;
+  var ov = document.getElementById("replayOverlay");
+  if (ov) ov.remove();
+}
+function showReplay(replayAt){
+  var g = game(); if (!g || !g.horses) return;
+  closeReplay();
+  replayRunning = true;
+  var names = g.horses.map(function(h){ return '<div class="rname">' + h.no + '番<br>' + esc(h.name) + '</div>'; }).join("");
+  var lanes = g.horses.map(function(h, i){
+    return '<div class="lane"><div class="goal"></div><span class="horse-run" id="rrun' + i + '" style="left:1%;">' + horseSvg(h, i) + '</span></div>';
+  }).join("");
+  var ov = document.createElement("div");
+  ov.id = "replayOverlay";
+  ov.innerHTML = '<div class="phase-name">🔁 リプレイ（2倍速）</div>' +
+    '<div class="commentary" id="replayComm">まもなくスタート…</div>' +
+    '<div class="race-wrap"><div class="race-names">' + names + '</div><div class="race-track">' + lanes + '</div></div>' +
+    '<div class="cheer-feed" id="replayFeed"></div>' +
+    '<div id="replayBoard"></div>' +
+    '<button class="replay-close" onclick="closeReplay()">閉じる</button>';
+  document.body.appendChild(ov);
+  var startAt = replayAt + 800; // 全員に届くまでの猶予
+  var seeds = g.horses.map(function(_, i){ return seededRand((g.raceSeed || 1) + i * 7919); });
+  var pre = g.horses.map(function(_, i){ var r = seeds[i]; var arr = []; for (var k = 0; k < 8; k++) arr.push(r()); return arr; });
+  var prevPos = g.horses.map(function(){ return 0; });
+  var at82 = null, boardShown = false, lastComm = "";
+  var evs = cheerEvents(g), shownCheers = 0;
+  var late = g.lateStart || {};
+  var lateTxt = Object.keys(late).map(function(k){ return g.horses[k].no + "番 " + g.horses[k].name; }).join("と");
+  function frame(){
+    if (!replayRunning) return;
+    var el = Math.max(0, (Date.now() - startAt) * 2); // 2倍速
+    var t = Math.min(1, el / RACE_MS);
+    var positions = g.horses.map(function(_, i){
+      var vals = pre[i].slice(); var vi = 0;
+      var rnd = function(){ return vals[vi++ % vals.length]; };
+      var ti = Math.max(0, Math.min(1, (el - (late[i] || 0) * 1000) / RACE_MS));
+      return racePos(g, i, ti, rnd);
+    });
+    if (t >= 0.82 && g.rankOrder) {
+      if (!at82) at82 = positions.slice();
+      var u = Math.min(1, (t - 0.82) / 0.18);
+      positions = positions.map(function(_, i){
+        var rank = g.rankOrder.indexOf(i) + 1;
+        var finT = 1 - (rank - 1) * 0.014;
+        return at82[i] + (finT - at82[i]) * u;
+      });
+    }
+    positions.forEach(function(pos, i){
+      if (pos < prevPos[i]) pos = prevPos[i];
+      prevPos[i] = pos;
+      var elx = document.getElementById("rrun" + i);
+      if (elx) {
+        elx.style.left = (1 + pos * 84) + "%";
+        var bounce = t >= 1 ? 0 : Math.abs(Math.sin(el / 95 + i * 1.7)) * 3;
+        elx.style.transform = "translateY(" + bounce.toFixed(2) + "px)";
+      }
+    });
+    // 元の応援タイミングを再現表示
+    while (shownCheers < evs.length && (evs[shownCheers].at || 0) <= el) {
+      var feed = document.getElementById("replayFeed");
+      if (feed) {
+        var chip = document.createElement("span");
+        chip.className = "cheer-chip";
+        chip.textContent = "📣 " + playerName(evs[shownCheers].pid);
+        feed.appendChild(chip);
+        while (feed.children.length > 6) feed.removeChild(feed.firstChild);
+      }
+      shownCheers++;
+    }
+    var order = positions.map(function(p, i){ return i; }).sort(function(a, b){ return positions[b] - positions[a]; });
+    var lead = g.horses[order[0]];
+    var comm = "";
+    if (t >= 1) comm = "🏆 ゴール！勝ったのは " + g.horses[g.winner].no + "番 " + g.horses[g.winner].name + "！";
+    else if (t > 0.85) comm = "残りわずか！先頭は " + lead.no + "番 " + lead.name + "、勝負はここから！";
+    else if (t > 0.6) comm = "第4コーナーを回った！先頭は " + lead.no + "番 " + lead.name + "！";
+    else if (t > 0.35) comm = "中盤、先頭は " + lead.no + "番 " + lead.name + "。各馬虎視眈々！";
+    else if (t > 0.12) comm = "各馬いいスタート！先行争いが激しい！";
+    else if (lateTxt) comm = "🏁 スタート！…あっと、" + lateTxt + "が出遅れ！";
+    else comm = "🏁 スタート！";
+    if (comm && comm !== lastComm) { lastComm = comm; var c = document.getElementById("replayComm"); if (c) c.textContent = comm; }
+    if (t >= 1 && !boardShown) { boardShown = true; var b = document.getElementById("replayBoard"); if (b) b.innerHTML = boardHtml(g); }
+    if (t < 1) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
 function boardHtml(g){
   if (!g.rankOrder) return "";
   var rows = g.rankOrder.map(function(hIdx, r){
@@ -829,6 +979,12 @@ function boardHtml(g){
 }
 function renderRace(app){
   var g = game();
+  // 応援のたびに画面を作り直さない（アニメーションと実況を維持し、フィードだけ更新）
+  if (raceAnimStarted === g.raceStartAt && document.getElementById("run0")) {
+    var f = document.getElementById("cheerFeed");
+    if (f) f.innerHTML = cheerFeedHtml(g);
+    return;
+  }
   var late = g.lateStart || {};
   var lateTxt = Object.keys(late).map(function(k){ return g.horses[k].no + "番 " + g.horses[k].name; }).join("と");
   var names = g.horses.map(function(h){
@@ -841,8 +997,10 @@ function renderRace(app){
   app.innerHTML = '<div class="phase-name">レース</div><div class="commentary" id="commentary">' + esc(startComm) + '</div>' +
     '<div class="race-wrap"><div class="race-names">' + names + '</div><div class="race-track">' + lanes + '</div></div>' +
     '<div class="landscape-hint">📱 横画面にするとレースが長く見えるよ</div>' +
+    '<button class="cheer-btn" onclick="pressCheer()">📣 がんばれ！</button>' +
+    '<div class="cheer-feed" id="cheerFeed">' + cheerFeedHtml(g) + '</div>' +
     '<div id="raceBoard">' + ((Date.now() - (g.raceStartAt || 0) > RACE_MS) ? boardHtml(g) : "") + '</div>' + myTicketsHtml() +
-    (isHost() ? '<button class="sub-btn" onclick="hostNext()">レースをスキップして覗きへ ▶</button>' : '<div class="small center">レース終了までお待ちください…</div>');
+    (isHost() ? '<button class="sub-btn" onclick="hostNext()">レースをスキップして覗きへ ▶</button>' + hostReplayBtn() : '<div class="small center">レース終了までお待ちください…</div>');
   startTick(null);
   if (raceAnimStarted === g.raceStartAt) return;
   raceAnimStarted = g.raceStartAt;
