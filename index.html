@@ -61,12 +61,17 @@
   .landscape-hint { display:none; }
   .cheer-btn { display:block; width:100%; margin:10px 0 4px; padding:14px; font-size:18px; font-weight:900; border:none; border-radius:12px; background:linear-gradient(180deg,#ff8a5c,#f06423); color:#fff; cursor:pointer; box-shadow:0 3px 0 #b34a17; }
   .cheer-btn:active { transform:translateY(2px); box-shadow:0 1px 0 #b34a17; }
+  .cheer-btns { display:flex; gap:8px; margin:10px 0 4px; }
+  .cheer-btns .cheer-btn { flex:1; margin:0; }
+  .cheer-btn.oh { background:linear-gradient(180deg,#7aa7c7,#4a7ca5); box-shadow:0 3px 0 #33597a; }
+  .cheer-btn.oh:active { box-shadow:0 1px 0 #33597a; }
   .cheer-feed { min-height:28px; text-align:center; margin:4px 0; }
   .cheer-chip { display:inline-block; background:#fff3e0; border:1px solid #ffb27a; color:#a34d12; border-radius:999px; padding:2px 10px; margin:2px; font-size:12.5px; font-weight:700; }
   .cheer-row { display:flex; align-items:center; gap:8px; margin:6px 0; }
   .cheer-name { width:84px; flex:none; font-size:12.5px; font-weight:700; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
   .cheer-track { position:relative; flex:1; height:16px; background:linear-gradient(90deg,#e8f5e9,#c8e6c9); border-radius:8px; }
   .cheer-dot { position:absolute; top:50%; width:9px; height:9px; margin:-4.5px 0 0 -4.5px; border-radius:50%; background:#f06423; border:1.5px solid #fff; }
+  .cheer-dot.oh { background:#4a7ca5; }
   .cheer-count { width:44px; flex:none; font-size:12px; color:#777; text-align:right; }
   #replayOverlay { position:fixed; inset:0; z-index:50; background:rgba(20,24,20,.96); overflow-y:auto; padding:14px 10px 30px; }
   #replayOverlay .phase-name { color:#ffe082; }
@@ -97,7 +102,7 @@
 <body>
 <div class="wrap">
   <h1>🐴 馬狼オンライン</h1>
-  <div class="sub">人狼 × 競馬 ― 当たり馬券を持っているのは誰だ？（ボイチャ前提） v3</div>
+  <div class="sub">人狼 × 競馬 ― 当たり馬券を持っているのは誰だ？（ボイチャ前提） v4</div>
   <div id="configBanner" class="banner" style="display:none;">⚠️ Firebase未設定です。ファイル冒頭の <b>FIREBASE_CONFIG</b> に自分のFirebaseプロジェクトの値を入れてください（未設定のままではオンライン対戦できません）。</div>
   <div id="errBox" class="err"></div>
   <div id="app"></div>
@@ -845,19 +850,19 @@ function playerName(id){
   for (var i = 0; i < ps.length; i++) if (ps[i].id === id) return ps[i].name;
   return "?";
 }
-function pressCheer(){
+function pressCheer(kind){
   var g = game(); if (!g || !g.raceStartAt) return;
   var now = Date.now();
   if (now - lastCheerAt < 250) return;
   lastCheerAt = now;
   var el = now - g.raceStartAt;
   if (el < 0 || el > RACE_MS) return;
-  db.ref(roomPath() + "/game/cheers").push({ pid: myId, at: el });
+  db.ref(roomPath() + "/game/cheers").push({ pid: myId, at: el, kind: kind === "oh" ? "oh" : "go" });
 }
 function cheerFeedHtml(g){
   var evs = cheerEvents(g).slice(-6).reverse();
   if (!evs.length) return '<span class="small">まだ応援なし。がんばれボタンで盛り上げよう！（どの馬かは秘密）</span>';
-  return evs.map(function(e){ return '<span class="cheer-chip">📣 ' + esc(playerName(e.pid)) + '</span>'; }).join("");
+  return evs.map(function(e){ return '<span class="cheer-chip">' + (e.kind === "oh" ? "😭" : "📣") + ' ' + esc(playerName(e.pid)) + '</span>'; }).join("");
 }
 function cheerTimelineHtml(g){
   var evs = cheerEvents(g);
@@ -865,11 +870,13 @@ function cheerTimelineHtml(g){
     var mine = evs.filter(function(e){ return e.pid === p.id; });
     var dots = mine.map(function(e){
       var pct = Math.max(0, Math.min(100, (e.at || 0) / RACE_MS * 100));
-      return '<span class="cheer-dot" style="left:' + pct.toFixed(1) + '%"></span>';
+      return '<span class="cheer-dot' + (e.kind === "oh" ? " oh" : "") + '" style="left:' + pct.toFixed(1) + '%"></span>';
     }).join("");
-    return '<div class="cheer-row"><span class="cheer-name">' + esc(p.name) + '</span><span class="cheer-track">' + dots + '</span><span class="cheer-count">📣' + mine.length + '回</span></div>';
+    var nGo = mine.filter(function(e){ return e.kind !== "oh"; }).length;
+    var nOh = mine.length - nGo;
+    return '<div class="cheer-row"><span class="cheer-name">' + esc(p.name) + '</span><span class="cheer-track">' + dots + '</span><span class="cheer-count">📣' + nGo + ' 😭' + nOh + '</span></div>';
   }).join("");
-  return '<div class="card"><h2>📣 応援タイムライン</h2><p class="small">レースのどの辺で盛り上がったかの記録（左＝スタート、右＝ゴール）。どの馬を応援してたかは秘密だよ。</p>' + rows + '</div>';
+  return '<div class="card"><h2>📣 応援タイムライン</h2><p class="small">レースのどの辺で盛り上がったかの記録（左＝スタート、右＝ゴール）。オレンジ＝📣がんばれ、青＝😭あー…。どの馬を応援してたかは秘密だよ。</p>' + rows + '</div>';
 }
 /* ===== リプレイ（ホストが任意のタイミングで全員に再生） ===== */
 var lastReplayAt = null;
@@ -946,7 +953,7 @@ function showReplay(replayAt){
       if (feed) {
         var chip = document.createElement("span");
         chip.className = "cheer-chip";
-        chip.textContent = "📣 " + playerName(evs[shownCheers].pid);
+        chip.textContent = (evs[shownCheers].kind === "oh" ? "😭 " : "📣 ") + playerName(evs[shownCheers].pid);
         feed.appendChild(chip);
         while (feed.children.length > 6) feed.removeChild(feed.firstChild);
       }
@@ -997,7 +1004,7 @@ function renderRace(app){
   app.innerHTML = '<div class="phase-name">レース</div><div class="commentary" id="commentary">' + esc(startComm) + '</div>' +
     '<div class="race-wrap"><div class="race-names">' + names + '</div><div class="race-track">' + lanes + '</div></div>' +
     '<div class="landscape-hint">📱 横画面にするとレースが長く見えるよ</div>' +
-    '<button class="cheer-btn" onclick="pressCheer()">📣 がんばれ！</button>' +
+    '<div class="cheer-btns"><button class="cheer-btn" onclick="pressCheer(\'go\')">📣 がんばれ！</button><button class="cheer-btn oh" onclick="pressCheer(\'oh\')">😭 あー…</button></div>' +
     '<div class="cheer-feed" id="cheerFeed">' + cheerFeedHtml(g) + '</div>' +
     '<div id="raceBoard">' + ((Date.now() - (g.raceStartAt || 0) > RACE_MS) ? boardHtml(g) : "") + '</div>' + myTicketsHtml() +
     (isHost() ? '<button class="sub-btn" onclick="hostNext()">レースをスキップして覗きへ ▶</button>' + hostReplayBtn() : '<div class="small center">レース終了までお待ちください…</div>');
